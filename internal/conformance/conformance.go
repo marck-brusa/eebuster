@@ -22,6 +22,10 @@
 // canonical encoding of a repeated complex element (each inner array is one instance), and a
 // single-member object where an array-of-one would be canonical carries identical
 // information — mainstream stacks (including the vendored eebus-go) emit it for wrappers.
+//
+// A well-formed message can still be incomplete: content.go checks the entries of list
+// functions against the mandatory elements of the SPINE Resource Specification
+// (rule missing-element).
 package conformance
 
 import (
@@ -114,8 +118,10 @@ func CheckFrame(payload []byte) []Finding {
 		})
 	}
 
+	norm := Normalize(root)
 	findings = append(findings, checkShape(root, "$", true)...)
-	findings = append(findings, checkDatagram(Normalize(root))...)
+	findings = append(findings, checkDatagram(norm)...)
+	findings = append(findings, checkContent(norm)...)
 	return findings
 }
 

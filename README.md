@@ -27,8 +27,8 @@ hardware is available.
   OpenAPI description is served at `/api/v1/openapi.yaml`, with browsable references at
   `/docs` (Swagger UI) and `/redoc` — both embedded, so they work without internet access.
 - **Message trace and conformance checking** — every SHIP frame both directions, captured
-  before the stack's own JSON repairs and checked against the EEBUS encoding and SPINE
-  datagram rules, each finding citing the standard. Bundled EEBusTracer for offline deep dives.
+  before the stack's own JSON repairs and checked against the EEBUS encoding, the SPINE
+  datagram rules and the mandatory elements of SPINE data, each finding citing the standard. Bundled EEBusTracer for offline deep dives.
 - **Phase balance** — per-phase power, current and voltage with asymmetric loading flagged.
 - **Charge profiles** — timed LPC limit sequences with per-step expiry, run live or exported
   as scenario YAML.
@@ -135,7 +135,7 @@ cmd/eebus-testbench/   serve, run, run-all, report and firewall subcommands
 internal/eebusgo/      EEBUS stack and use cases (LPC, LPP, MPC, MGCP, EV, PV, battery)
 internal/httpapi/      REST API
 internal/webui/        dashboard
-internal/conformance/  wire-frame checks against SHIP TS §11 / SPINE TS §5
+internal/conformance/  wire-frame checks against SHIP TS §11, SPINE TS §5 and the SPINE element rules
 internal/trace/        bounded raw-frame store behind the Message trace page
 internal/scenario/     YAML scenario runner
 internal/testrun/      recorded test runs: selection, identification, checks, persistence

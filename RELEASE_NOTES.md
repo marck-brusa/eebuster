@@ -1,5 +1,21 @@
 # Release notes
 
+## 1.0.0-rc23
+
+- **The conformance check reports entries that leave out a mandatory element** (new rule
+  `missing-element`, severity error). A device can publish a list entry carrying its
+  identifiers and nothing else: well-formed JSON, so no structural rule fired, yet a receiver
+  that validates the element rules of the SPINE Resource Specification rejects the whole
+  message. Checked in replies, notifications and writes without a filter:
+  `electricalConnectionPermittedValueSetListData` (a permitted value set in every entry,
+  Table 58), `electricalConnectionCharacteristicListData` (context, type and value, Table 59),
+  `measurementListData` (a value, or `valueState` error), `deviceConfigurationKeyValueListData`
+  (a value, Table 38), `loadControlLimitListData` (a value while the limit is active) and
+  `deviceDiagnosisHeartbeatData` (at least one element), the empty reply of a device that is
+  read before its first heartbeat. Elements the specification only recommends, such as
+  `commodityType` in a measurement description, are not required. A run that sees such a
+  message fails its wire-conformance check.
+
 ## 1.0.0-rc22
 
 - **SHIP connections use TLS 1.2 on P-256 only (SHIP 9, 9.1).** The testbench offered TLS 1.3
