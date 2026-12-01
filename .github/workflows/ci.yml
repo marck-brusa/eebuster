@@ -185,8 +185,9 @@ jobs:
       # testbench's SHIP server (4712) and the simulated station's (4713) before any client
       # certificate is involved: a TLS 1.3 offer must end in alert 70 (protocol_version), a
       # TLS 1.2 offer of X25519 alone in alert 40 (handshake_failure, no curve in common), and a
-      # TLS 1.2 offer of P-256 with the mandatory suite must get as far as the client
-      # certificate, which the probe does not send (alert 42, bad_certificate).
+      # TLS 1.2 offer of P-256 with the mandatory suite must be negotiated and then refused for
+      # the client certificate the probe does not send (alert 40 since Go 1.25, as RFC 5246
+      # 7.4.6 names it; Go 1.24 sent 42, bad_certificate).
       - name: SHIP TLS is 1.2 on P-256 only
         run: |
           failed=0
@@ -204,10 +205,22 @@ jobs:
             fi
           }
           openssl version
+          negotiated() {
+            local port=$1 out
+            out=$(timeout 10 openssl s_client -connect "127.0.0.1:$port" -tls1_2 -groups P-256 \
+              -cipher ECDHE-ECDSA-AES128-SHA256 </dev/null 2>&1 || true)
+            if grep -q "Cipher is ECDHE-ECDSA-AES128-SHA256" <<<"$out" && grep -qE "SSL alert number (40|42)\b" <<<"$out"; then
+              echo "port $port, TLS 1.2 on P-256: negotiated, then refused without a client certificate as expected"
+            else
+              echo "::error::port $port, TLS 1.2 on P-256: expected the SHIP suite to be negotiated and the missing client certificate refused"
+              echo "$out"
+              failed=1
+            fi
+          }
           for port in 4712 4713; do
             probe "$port" 70 -tls1_3
             probe "$port" 40 -tls1_2 -groups X25519
-            probe "$port" 42 -tls1_2 -groups P-256 -cipher ECDHE-ECDSA-AES128-SHA256
+            negotiated "$port"
           done
           exit $failed
 
