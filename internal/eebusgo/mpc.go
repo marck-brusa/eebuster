@@ -29,7 +29,7 @@ func mpcFields(uc *mpc.MPC, entity spineapi.EntityRemoteInterface) map[string]an
 		out["power_w"] = v
 	}
 	if v, err := uc.PowerPerPhase(entity); err == nil {
-		out["power_per_phase_w"] = v
+		out["power_per_phase_w"] = perPhase(v)
 	}
 	if v, err := uc.EnergyConsumed(entity); err == nil {
 		out["energy_consumed_wh"] = v
@@ -38,10 +38,10 @@ func mpcFields(uc *mpc.MPC, entity spineapi.EntityRemoteInterface) map[string]an
 		out["energy_produced_wh"] = v
 	}
 	if v, err := uc.CurrentPerPhase(entity); err == nil {
-		out["current_per_phase_a"] = v
+		out["current_per_phase_a"] = perPhase(v)
 	}
 	if v, err := uc.VoltagePerPhase(entity); err == nil {
-		out["voltage_per_phase_v"] = v
+		out["voltage_per_phase_v"] = perPhase(v)
 	}
 	if v, err := uc.Frequency(entity); err == nil {
 		out["frequency_hz"] = v

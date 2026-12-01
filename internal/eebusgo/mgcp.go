@@ -33,10 +33,10 @@ func mgcpFields(uc *mgcp.MGCP, entity spineapi.EntityRemoteInterface) map[string
 		out["energy_consumed_wh"] = v
 	}
 	if v, err := uc.CurrentPerPhase(entity); err == nil {
-		out["current_per_phase_a"] = v
+		out["current_per_phase_a"] = perPhase(v)
 	}
 	if v, err := uc.VoltagePerPhase(entity); err == nil {
-		out["voltage_per_phase_v"] = v
+		out["voltage_per_phase_v"] = perPhase(v)
 	}
 	if v, err := uc.Frequency(entity); err == nil {
 		out["frequency_hz"] = v

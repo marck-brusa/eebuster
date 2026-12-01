@@ -60,7 +60,7 @@ Each archive contains the executable, a ready-to-edit `eebus.yaml`, the scenario
 sample scripts, and the bundled `eebustracer` analyzer. Verify against `SHA256SUMS.txt` if
 required.
 
-Or build from source (Go 1.24+):
+Or build from source (Go 1.25+):
 
 ```bash
 go build -mod=vendor -o eebus-testbench ./cmd/eebus-testbench

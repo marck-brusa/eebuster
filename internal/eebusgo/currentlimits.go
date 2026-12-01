@@ -43,7 +43,7 @@ func (o *OPEV) Read(ski string, entityHint []uint) (map[string]any, error) {
 		return nil, err
 	}
 	limits := func() ([]ucapi.LoadLimitsPhase, error) { return o.uc.LoadControlLimits(entity) }
-	constraints := func() ([]float64, []float64, []float64, error) { return o.uc.CurrentLimits(entity) }
+	constraints := func() ([]float64, []float64, []float64, error) { return phaseConstraints(o.uc.CurrentLimits(entity)) }
 	return readPhaseLimits(o.uc.LocalEntity, entity, opevLimitFilter, limits, constraints), nil
 }
 
@@ -82,7 +82,7 @@ func (o *OSCEV) Read(ski string, entityHint []uint) (map[string]any, error) {
 		return nil, err
 	}
 	limits := func() ([]ucapi.LoadLimitsPhase, error) { return o.uc.LoadControlLimits(entity) }
-	constraints := func() ([]float64, []float64, []float64, error) { return o.uc.CurrentLimits(entity) }
+	constraints := func() ([]float64, []float64, []float64, error) { return phaseConstraints(o.uc.CurrentLimits(entity)) }
 	return readPhaseLimits(o.uc.LocalEntity, entity, oscevLimitFilter, limits, constraints), nil
 }
 

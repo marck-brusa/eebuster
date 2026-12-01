@@ -236,13 +236,15 @@ func (s *Stack) collectEV(ski string) []evRecord {
 		}
 		// A device that measures one combined phase gets an empty per-phase list without an
 		// error from upstream, so an empty result falls back as well.
-		if v, err := s.evcem.uc.CurrentPerPhase(entity); err == nil && len(v) > 0 {
-			rec.CurrentPerPhaseA = v
+		current, err := s.evcem.uc.CurrentPerPhase(entity)
+		if phases := perPhase(current); err == nil && len(phases) > 0 {
+			rec.CurrentPerPhaseA = phases
 		} else if v, ok := combinedPhaseValue(s.evcem.uc.LocalEntity, entity, spinemodel.MeasurementTypeTypeCurrent, spinemodel.ScopeTypeTypeACCurrent); ok {
 			rec.CurrentPerPhaseA = []float64{v}
 		}
-		if v, err := s.evcem.uc.PowerPerPhase(entity); err == nil && len(v) > 0 {
-			rec.PowerPerPhaseW = v
+		power, err := s.evcem.uc.PowerPerPhase(entity)
+		if phases := perPhase(power); err == nil && len(phases) > 0 {
+			rec.PowerPerPhaseW = phases
 		} else if v, ok := combinedPhaseValue(s.evcem.uc.LocalEntity, entity, spinemodel.MeasurementTypeTypePower, spinemodel.ScopeTypeTypeACPower); ok {
 			rec.PowerPerPhaseW = []float64{v}
 		}

@@ -20,7 +20,7 @@ Each archive contains the executable, a ready-to-edit `eebus.yaml`, the scenario
 sample scripts in `examples/`, and the bundled `eebustracer` protocol analyzer. Verify the
 download against `SHA256SUMS.txt` if required.
 
-To build from source instead (Go 1.24 or newer):
+To build from source instead (Go 1.25 or newer):
 
 ```bash
 git clone https://github.com/marck-brusa/eebuster.git

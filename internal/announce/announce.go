@@ -20,7 +20,7 @@ import (
 	"sync"
 
 	shipapi "github.com/enbility/ship-go/api"
-	"github.com/enbility/zeroconf/v2"
+	"github.com/enbility/zeroconf/v3"
 
 	"github.com/marck-brusa/eebuster/internal/netfilter"
 )

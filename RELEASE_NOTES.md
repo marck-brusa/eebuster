@@ -1,5 +1,25 @@
 # Release notes
 
+## 1.0.0-rc24
+
+- **The EEBUS stack moves to the eebus-go v0.8.0, ship-go v0.7.0 and spine-go v0.8.0
+  releases** (from development snapshots of September). What a device sees changes:
+  - The testbench's client side is one Generic client feature per entity instead of one
+    client feature per feature type (SPINE IG 3.4). A device that accepted bindings and
+    subscriptions only from a typed client feature of the same type now sees a Generic one.
+  - A write goes out only to a function the device declares writable. A write to a function the
+    device does not declare writable fails in the testbench instead of being sent.
+  - Per-phase measurements are reported for the phase the device names (`acMeasuredPhases`),
+    no longer in the order of its measurement list.
+  - mDNS uses zeroconf v3, with the Avahi deadlock, stale announcement and reconnect backoff
+    fixes of ship-go 0.7.0; remote device state is dropped when SHIP replaces a connection.
+- The per-phase fields of the REST API keep their shape: arrays in the order of phases a, b
+  and c (`power_per_phase_w`, `current_per_phase_a`, `voltage_per_phase_v` of MPC and MGCP,
+  the EV's per-phase current and power, and the OPEV and OSCEV current constraints).
+  Phase-to-phase voltages are not part of `voltage_per_phase_v`.
+- Building from source needs Go 1.25. Both vendor patches (static-mode mDNS injection, SHIP TLS
+  1.2 on P-256) apply unchanged.
+
 ## 1.0.0-rc23
 
 - **The conformance check reports entries that leave out a mandatory element** (new rule
