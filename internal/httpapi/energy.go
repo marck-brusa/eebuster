@@ -51,9 +51,9 @@ func (s *Server) handleEnergySnapshot(w http.ResponseWriter, r *http.Request) {
 // explicit mapping, not a shared type, so telemetry stays independent of eebusgo (see
 // telemetry.SnapshotSource's doc comment).
 func snapshotSource(snap eebusgo.Snapshot) telemetry.SnapshotSource {
-	current, voltage, soc := phaseSeries(snap)
-	evCurrent, evPower, evEnergy := evSeries(snap)
-	return telemetry.SnapshotSource{
+	current, voltage, currentByPhase, voltageByPhase, soc := phaseSeries(snap)
+	evCurrent, evPower, evCurrentByPhase, evPowerByPhase, evEnergy := evSeries(snap)
+	source := telemetry.SnapshotSource{
 		Ts: snap.Ts, ConsumptionW: snap.Power.ConsumptionW, GridW: snap.Power.GridW,
 		PVW: snap.Power.PVW, BatteryW: snap.Power.BatteryW, EVW: snap.Power.EVW,
 		ConsumptionLimitW: snap.Limits.ConsumptionW, ProductionLimitW: snap.Limits.ProductionW,
@@ -61,23 +61,26 @@ func snapshotSource(snap eebusgo.Snapshot) telemetry.SnapshotSource {
 		CurrentPerPhaseA: current, VoltagePerPhaseV: voltage, StateOfCharge: soc,
 		EVCurrentPerPhaseA: evCurrent, EVPowerPerPhaseW: evPower, EVEnergyChargedWh: evEnergy,
 	}
+	source.CurrentByPhaseA, source.VoltageByPhaseV = currentByPhase, voltageByPhase
+	source.EVCurrentByPhaseA, source.EVPowerByPhaseW = evCurrentByPhase, evPowerByPhase
+	return source
 }
 
 // evSeries takes the first vehicle's own EVCEM measurements, so the chart can show what the EV
-// draws next to what the pad meters.
-func evSeries(snap eebusgo.Snapshot) (current, power []float64, energy *float64) {
+// draws next to what the pad meters. Each array comes with the same values keyed by phase.
+func evSeries(snap eebusgo.Snapshot) (current, power []float64, currentByPhase, powerByPhase map[string]float64, energy *float64) {
 	for _, ev := range snap.EV.Vehicles {
 		if current == nil && len(ev.CurrentPerPhaseA) > 0 {
-			current = ev.CurrentPerPhaseA
+			current, currentByPhase = ev.CurrentPerPhaseA, ev.CurrentByPhaseA
 		}
 		if power == nil && len(ev.PowerPerPhaseW) > 0 {
-			power = ev.PowerPerPhaseW
+			power, powerByPhase = ev.PowerPerPhaseW, ev.PowerByPhaseW
 		}
 		if energy == nil && ev.EnergyChargedWh != nil {
 			energy = ev.EnergyChargedWh
 		}
 	}
-	return current, power, energy
+	return current, power, currentByPhase, powerByPhase, energy
 }
 
 // phaseSeries picks the per-phase current and voltage to record, preferring the metered
@@ -85,17 +88,20 @@ func evSeries(snap eebusgo.Snapshot) (current, power []float64, energy *float64)
 // own charging measurements (EVCEM), which exist only during a session. Recording one
 // series per sample keeps the history a flat time series -- the chart draws phases, not
 // entities, and a device metering the same phases twice would otherwise double the lines.
-func phaseSeries(snap eebusgo.Snapshot) (current, voltage []float64, soc *float64) {
+// Each array comes with the same values keyed by phase, taken from the same entity.
+func phaseSeries(snap eebusgo.Snapshot) (current, voltage []float64, currentByPhase, voltageByPhase map[string]float64, soc *float64) {
 	take := func(entries []map[string]any) {
 		for _, fields := range entries {
 			if current == nil {
 				if v, ok := fields["current_per_phase_a"].([]float64); ok && len(v) > 0 {
 					current = v
+					currentByPhase, _ = fields["current_by_phase_a"].(map[string]float64)
 				}
 			}
 			if voltage == nil {
 				if v, ok := fields["voltage_per_phase_v"].([]float64); ok && len(v) > 0 {
 					voltage = v
+					voltageByPhase, _ = fields["voltage_by_phase_v"].(map[string]float64)
 				}
 			}
 		}
@@ -104,7 +110,7 @@ func phaseSeries(snap eebusgo.Snapshot) (current, voltage []float64, soc *float6
 	take(snap.Grid)
 	for _, ev := range snap.EV.Vehicles {
 		if current == nil && len(ev.CurrentPerPhaseA) > 0 {
-			current = ev.CurrentPerPhaseA
+			current, currentByPhase = ev.CurrentPerPhaseA, ev.CurrentByPhaseA
 		}
 		// One SoC per sample: the first vehicle reporting one. Several EVs on one peer is
 		// rare enough that a single line beats an unbounded set of them.
@@ -112,7 +118,7 @@ func phaseSeries(snap eebusgo.Snapshot) (current, voltage []float64, soc *float6
 			soc = ev.StateOfCharge
 		}
 	}
-	return current, voltage, soc
+	return current, voltage, currentByPhase, voltageByPhase, soc
 }
 
 func (s *Server) handleEnergyHistory(w http.ResponseWriter, r *http.Request) {

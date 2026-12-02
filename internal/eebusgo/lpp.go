@@ -32,7 +32,7 @@ func (l *LPP) WriteLimit(ski string, in LoadLimit, entityHint []uint) error {
 		return err
 	}
 	_, err = l.uc.WriteProductionLimit(entity, limit, nil)
-	return err
+	return limitNotWritable(err)
 }
 
 func (l *LPP) ReadFailsafe(ski string, entityHint []uint) (FailsafeLimit, error) {
@@ -58,7 +58,7 @@ func (l *LPP) WriteFailsafe(ski string, in FailsafeLimit, entityHint []uint) err
 	}
 	if in.ValueW != nil {
 		if _, err := l.uc.WriteFailsafeProductionActivePowerLimit(entity, *in.ValueW); err != nil {
-			return err
+			return keyValueNotWritable(err)
 		}
 	}
 	if in.Duration != "" {
@@ -67,7 +67,7 @@ func (l *LPP) WriteFailsafe(ski string, in FailsafeLimit, entityHint []uint) err
 			return err
 		}
 		if _, err := l.uc.WriteFailsafeDurationMinimum(entity, d); err != nil {
-			return err
+			return keyValueNotWritable(err)
 		}
 	}
 	return nil

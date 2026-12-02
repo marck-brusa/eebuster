@@ -102,6 +102,10 @@ type evRecord struct {
 	ChargeStrategy   string        `json:"charge_strategy,omitempty"`
 	EnergyDemand     *demand       `json:"energy_demand,omitempty"`
 	ChargePlan       *chargePlan   `json:"charge_plan,omitempty"`
+	// CurrentByPhaseA and PowerByPhaseW key the same values by the phase the vehicle names,
+	// abc for one combined value: the arrays list the phases present without naming them.
+	CurrentByPhaseA map[string]float64 `json:"current_by_phase_a,omitempty"`
+	PowerByPhaseW   map[string]float64 `json:"power_by_phase_w,omitempty"`
 }
 
 // manufacturer is the subset of the upstream nameplate that identifies a device in a report.
@@ -239,14 +243,18 @@ func (s *Stack) collectEV(ski string) []evRecord {
 		current, err := s.evcem.uc.CurrentPerPhase(entity)
 		if phases := perPhase(current); err == nil && len(phases) > 0 {
 			rec.CurrentPerPhaseA = phases
+			rec.CurrentByPhaseA = byPhase(current)
 		} else if v, ok := combinedPhaseValue(s.evcem.uc.LocalEntity, entity, spinemodel.MeasurementTypeTypeCurrent, spinemodel.ScopeTypeTypeACCurrent); ok {
 			rec.CurrentPerPhaseA = []float64{v}
+			rec.CurrentByPhaseA = combinedPhase(v)
 		}
 		power, err := s.evcem.uc.PowerPerPhase(entity)
 		if phases := perPhase(power); err == nil && len(phases) > 0 {
 			rec.PowerPerPhaseW = phases
+			rec.PowerByPhaseW = byPhase(power)
 		} else if v, ok := combinedPhaseValue(s.evcem.uc.LocalEntity, entity, spinemodel.MeasurementTypeTypePower, spinemodel.ScopeTypeTypeACPower); ok {
 			rec.PowerPerPhaseW = []float64{v}
+			rec.PowerByPhaseW = combinedPhase(v)
 		}
 		if v, err := s.evcem.uc.EnergyCharged(entity); err == nil {
 			rec.EnergyChargedWh = &v

@@ -213,7 +213,7 @@ paths:
       summary: Write the LPC consumption limit
       parameters: [{ $ref: "#/components/parameters/Ski" }, { $ref: "#/components/parameters/Entity" }]
       requestBody: { $ref: "#/components/requestBodies/LoadLimit" }
-      responses: { "200": { description: OK }, "404": { description: peer/entity not found }, "409": { description: ambiguous entity } }
+      responses: { "200": { description: OK }, "404": { description: peer/entity not found }, "409": { description: ambiguous entity }, "422": { description: "function_not_writable: the device does not declare the function writable; nothing was sent" } }
 
   /api/v1/lpc/{ski}/failsafe:
     get:
@@ -232,7 +232,7 @@ paths:
           schema: { type: boolean }
           description: "true sends a duration outside 2-24 h as is, to test the device's own range check"
       requestBody: { $ref: "#/components/requestBodies/FailsafeLimit" }
-      responses: { "200": { description: OK } }
+      responses: { "200": { description: OK }, "422": { description: "function_not_writable: the device does not declare the function writable; nothing was sent" } }
 
   /api/v1/lpc/{ski}/nominal-max:
     get:
@@ -271,7 +271,7 @@ paths:
       summary: Write the LPP production limit
       parameters: [{ $ref: "#/components/parameters/Ski" }, { $ref: "#/components/parameters/Entity" }]
       requestBody: { $ref: "#/components/requestBodies/LoadLimit" }
-      responses: { "200": { description: OK } }
+      responses: { "200": { description: OK }, "422": { description: "function_not_writable: the device does not declare the function writable; nothing was sent" } }
 
   /api/v1/lpp/{ski}/failsafe:
     get:
@@ -284,7 +284,7 @@ paths:
       summary: Write the LPP failsafe value and/or minimum hold duration
       parameters: [{ $ref: "#/components/parameters/Ski" }, { $ref: "#/components/parameters/Entity" }]
       requestBody: { $ref: "#/components/requestBodies/FailsafeLimit" }
-      responses: { "200": { description: OK } }
+      responses: { "200": { description: OK }, "422": { description: "function_not_writable: the device does not declare the function writable; nothing was sent" } }
 
   /api/v1/lpp/{ski}/nominal-max:
     get:
@@ -296,7 +296,7 @@ paths:
   /api/v1/mpc/{ski}:
     get:
       tags: [use-cases]
-      summary: Read MPC power/energy/current/voltage/frequency measurements
+      summary: Read MPC power/energy/current/voltage/frequency measurements; each per-phase array (phases present, in the order a, b, c) comes with a *_by_phase_* object keyed by phase name
       parameters: [{ $ref: "#/components/parameters/Ski" }, { $ref: "#/components/parameters/Entity" }]
       responses: { "200": { description: OK } }
 
@@ -392,7 +392,7 @@ paths:
                       phase: {type: string, enum: [a, b, c, abc, each], description: "abc addresses a combined-phase device, which reports one value for all three phases; each, as the only entry, writes one limit per phase the device declares (GET returns them as phases)"}
                       value_a: {type: number}
                       is_active: {type: boolean}
-      responses: { "200": { description: OK } }
+      responses: { "200": { description: OK }, "422": { description: "phase_not_declared or function_not_writable; nothing was sent" } }
 
   /api/v1/oscev/{ski}:
     get:
@@ -421,7 +421,7 @@ paths:
                       phase: {type: string, enum: [a, b, c, abc, each], description: "abc addresses a combined-phase device, which reports one value for all three phases; each, as the only entry, writes one limit per phase the device declares (GET returns them as phases)"}
                       value_a: {type: number}
                       is_active: {type: boolean}
-      responses: { "200": { description: OK } }
+      responses: { "200": { description: OK }, "422": { description: "phase_not_declared or function_not_writable; nothing was sent" } }
 
   /api/v1/cevc/{ski}/power-limits:
     put:
@@ -442,7 +442,7 @@ paths:
                     properties:
                       duration_s: {type: number, example: 900}
                       power_w: {type: number, example: 4000}
-      responses: { "200": { description: OK } }
+      responses: { "200": { description: OK }, "422": { description: "function_not_writable: the device does not declare the function writable; nothing was sent" } }
 
   /api/v1/ohpcf/{ski}:
     get:

@@ -8,7 +8,9 @@
     client feature per feature type (SPINE IG 3.4). A device that accepted bindings and
     subscriptions only from a typed client feature of the same type now sees a Generic one.
   - A write goes out only to a function the device declares writable. A write to a function the
-    device does not declare writable fails in the testbench instead of being sent.
+    device does not declare writable is not sent: the API answers `422 function_not_writable`
+    with the `feature` and `function`, and a scenario step that makes it fails with that reason
+    instead of a bare `502 peer_rpc_error`.
   - Per-phase measurements are reported for the phase the device names (`acMeasuredPhases`),
     no longer in the order of its measurement list.
   - mDNS uses zeroconf v3, with the Avahi deadlock, stale announcement and reconnect backoff
@@ -17,6 +19,13 @@
   and c (`power_per_phase_w`, `current_per_phase_a`, `voltage_per_phase_v` of MPC and MGCP,
   the EV's per-phase current and power, and the OPEV and OSCEV current constraints).
   Phase-to-phase voltages are not part of `voltage_per_phase_v`.
+- **Per-phase values name their phase.** An array lists the phases present without naming
+  them, so a vehicle charging on phases b and c read as phases a and b, and the dashboard drew
+  it on L1 and L2. Each per-phase array of MPC, MGCP, the EV and the energy history now comes
+  with a `*_by_phase_*` object keyed by phase name (`power_by_phase_w`, `current_by_phase_a`,
+  `voltage_by_phase_v`, `ev_current_by_phase_a`, `ev_power_by_phase_w`), which also carries
+  phase-to-phase voltages (`ab`, `bc`, `ac`) and the EV's combined value as `abc`. The dashboard's
+  phase chart and tooltip place each value on its own phase.
 - Building from source needs Go 1.25. Both vendor patches (static-mode mDNS injection, SHIP TLS
   1.2 on P-256) apply unchanged.
 

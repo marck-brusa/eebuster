@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -70,8 +71,17 @@ func entityHint(r *http.Request) ([]uint, error) {
 // writeUsecaseError maps use-case errors to the same status codes app.py's exception
 // handlers used: entity ambiguity -> 409 with candidates, not-found -> 404, anything else
 // (a real upstream/SPINE error) -> 502, matching "peer_rpc_error" semantics. A current limit
-// on phases the device does not declare is the caller's mistake, not the peer's -> 422.
+// on phases the device does not declare is the caller's mistake, not the peer's -> 422. So is
+// a write to a function the device does not declare writable, which is never sent -> 422.
 func writeUsecaseError(w http.ResponseWriter, err error) {
+	var notWritable *eebusgo.FunctionNotWritableError
+	if errors.As(err, &notWritable) {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+			"error": "function_not_writable", "detail": notWritable.Error(),
+			"feature": notWritable.Feature, "function": notWritable.Function,
+		})
+		return
+	}
 	if e, ok := err.(*eebusgo.EntityAmbiguousError); ok {
 		writeJSON(w, http.StatusConflict, map[string]any{
 			"error": "entity_ambiguous", "ski": e.SKI, "candidates": e.Candidates,

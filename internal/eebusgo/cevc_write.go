@@ -84,7 +84,7 @@ func (c *CEVC) WritePowerLimits(ski string, slots []PowerLimitSlot, entityHint [
 		},
 		TimeSeriesSlot: timeSeriesSlots,
 	}})
-	return err
+	return timeSeriesNotWritable(err)
 }
 
 // checkSlotCount enforces the slot count the device announced for this very series, so a curve

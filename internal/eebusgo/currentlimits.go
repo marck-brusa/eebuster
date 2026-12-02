@@ -56,7 +56,7 @@ func (o *OPEV) WriteLimits(ski string, limits []PhaseLimit, entityHint []uint) (
 	}
 	write := func(in []ucapi.LoadLimitsPhase) error {
 		_, err := o.uc.WriteLoadControlLimits(entity, in, nil)
-		return err
+		return limitNotWritable(err)
 	}
 	return writePhaseLimits(o.uc.LocalEntity, entity, opevLimitFilter, limits, write)
 }
@@ -95,7 +95,7 @@ func (o *OSCEV) WriteLimits(ski string, limits []PhaseLimit, entityHint []uint) 
 	}
 	write := func(in []ucapi.LoadLimitsPhase) error {
 		_, err := o.uc.WriteLoadControlLimits(entity, in, nil)
-		return err
+		return limitNotWritable(err)
 	}
 	return writePhaseLimits(o.uc.LocalEntity, entity, oscevLimitFilter, limits, write)
 }

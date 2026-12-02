@@ -11,7 +11,8 @@ var restPhases = []spinemodel.ElectricalConnectionPhaseNameType{
 
 // perPhase lists the values of phases a, b and c that upstream reports, in that order: the
 // per-phase arrays of the REST shapes. Upstream keys its per-phase values by phase name;
-// combined and phase-to-phase values are not part of these arrays.
+// combined and phase-to-phase values are not part of these arrays. A phase without a value
+// leaves no gap, so the array does not say which phase a value belongs to: byPhase does.
 func perPhase(values map[spinemodel.ElectricalConnectionPhaseNameType]float64) []float64 {
 	out := make([]float64, 0, len(restPhases))
 	for _, phase := range restPhases {
@@ -20,6 +21,23 @@ func perPhase(values map[spinemodel.ElectricalConnectionPhaseNameType]float64) [
 		}
 	}
 	return out
+}
+
+// byPhase keys the values upstream reports by the phase the device names: a, b and c, and
+// for voltages also the phase-to-phase pairs ab, bc and ac. A vehicle that charges on phases
+// b and c reads as b and c here, where perPhase lists the same values as its first two.
+// No value encodes as {}, not null.
+func byPhase(values map[spinemodel.ElectricalConnectionPhaseNameType]float64) map[string]float64 {
+	out := make(map[string]float64, len(values))
+	for phase, value := range values {
+		out[string(phase)] = value
+	}
+	return out
+}
+
+// combinedPhase keys the one value of a device that measures all phases together.
+func combinedPhase(value float64) map[string]float64 {
+	return map[string]float64{string(spinemodel.ElectricalConnectionPhaseNameTypeAbc): value}
 }
 
 // phaseConstraints turns upstream's per-phase current limits (OPEV and OSCEV CurrentLimits)

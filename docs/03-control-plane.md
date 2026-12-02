@@ -166,7 +166,7 @@ All endpoints are under `/api/v1`.
 | GET/PUT | `/lpp/{ski}/limit` | Production limit |
 | GET/PUT | `/lpp/{ski}/failsafe` | Production failsafe value and duration |
 | GET | `/lpp/{ski}/nominal-max` | Declared maximum production |
-| GET | `/mpc/{ski}` | Consumption measurements |
+| GET | `/mpc/{ski}` | Consumption measurements. Each per-phase array (`power_per_phase_w`, `current_per_phase_a`, `voltage_per_phase_v`) lists the phases present in the order a, b, c; its `*_by_phase_*` twin (`power_by_phase_w`, ...) keys the same values by phase name, phase-to-phase voltages (`ab`, `bc`, `ac`) included. `/mgcp/{ski}`, the vehicles of `/energy/{ski}/snapshot` and the samples of `/energy/{ski}/history` carry the same pairs |
 | GET | `/opev/{ski}` | Per-phase current obligations and constraints |
 | PUT | `/opev/{ski}/limits` | Write per-phase current obligations (overload protection) |
 | GET | `/oscev/{ski}` | Per-phase current recommendations and constraints |
@@ -269,6 +269,10 @@ The API reports actionable failures:
 
 - `404` — peer/entity/resource not found;
 - `409` — ambiguous entity, port conflict, or counterparty conflict;
+- `422` — a request the device's declarations rule out, so nothing was sent: a current limit on
+  phases the device does not declare (`phase_not_declared`), or a write to a function the
+  device does not declare writable in its feature description (`function_not_writable`, with
+  `feature` and `function`);
 - `501` — active stack lacks the capability;
 - `502` — upstream RPC error;
 - `503` — no live adapter or required binary;

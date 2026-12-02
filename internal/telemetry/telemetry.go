@@ -32,6 +32,12 @@ type Sample struct {
 	EVCurrentPerPhaseA []float64 `json:"ev_current_per_phase_a,omitempty"`
 	EVPowerPerPhaseW   []float64 `json:"ev_power_per_phase_w,omitempty"`
 	EVEnergyChargedWh  *float64  `json:"ev_energy_charged_wh,omitempty"`
+	// The per-phase values above keyed by the phase the device names. The arrays list the
+	// phases present without naming them; these keep a value on its own phase's line.
+	CurrentByPhaseA   map[string]float64 `json:"current_by_phase_a,omitempty"`
+	VoltageByPhaseV   map[string]float64 `json:"voltage_by_phase_v,omitempty"`
+	EVCurrentByPhaseA map[string]float64 `json:"ev_current_by_phase_a,omitempty"`
+	EVPowerByPhaseW   map[string]float64 `json:"ev_power_by_phase_w,omitempty"`
 }
 
 // SnapshotSource is the minimal shape Record needs from an eebusgo.Snapshot, kept as its own
@@ -54,6 +60,10 @@ type SnapshotSource struct {
 	EVCurrentPerPhaseA []float64
 	EVPowerPerPhaseW   []float64
 	EVEnergyChargedWh  *float64
+	CurrentByPhaseA    map[string]float64
+	VoltageByPhaseV    map[string]float64
+	EVCurrentByPhaseA  map[string]float64
+	EVPowerByPhaseW    map[string]float64
 }
 
 type Store struct {
@@ -75,6 +85,8 @@ func (s *Store) Record(ski string, snap SnapshotSource) Sample {
 		StateOfCharge:      snap.StateOfCharge,
 		EVCurrentPerPhaseA: snap.EVCurrentPerPhaseA, EVPowerPerPhaseW: snap.EVPowerPerPhaseW, EVEnergyChargedWh: snap.EVEnergyChargedWh,
 	}
+	sample.CurrentByPhaseA, sample.VoltageByPhaseV = snap.CurrentByPhaseA, snap.VoltageByPhaseV
+	sample.EVCurrentByPhaseA, sample.EVPowerByPhaseW = snap.EVCurrentByPhaseA, snap.EVPowerByPhaseW
 	if sample.Ts == 0 {
 		sample.Ts = float64(time.Now().UnixNano()) / 1e9
 	}
