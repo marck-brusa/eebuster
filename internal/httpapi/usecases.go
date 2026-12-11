@@ -34,7 +34,10 @@ func (s *Server) registerUsecaseRoutes() {
 	s.mux.HandleFunc("PUT /api/v1/opev/{ski}/limits", s.handleOPEVWriteLimits)
 	s.mux.HandleFunc("GET /api/v1/oscev/{ski}", s.handleOSCEVRead)
 	s.mux.HandleFunc("PUT /api/v1/oscev/{ski}/limits", s.handleOSCEVWriteLimits)
+	s.mux.HandleFunc("GET /api/v1/cevc/{ski}/power-limits", s.handleCEVCReadPowerLimits)
 	s.mux.HandleFunc("PUT /api/v1/cevc/{ski}/power-limits", s.handleCEVCWritePowerLimits)
+	s.mux.HandleFunc("GET /api/v1/evcs/{ski}", s.handleEVCSRead)
+	s.mux.HandleFunc("PUT /api/v1/evcs/{ski}/summary", s.handleEVCSWriteSummary)
 	s.mux.HandleFunc("GET /api/v1/ohpcf/{ski}", s.handleOHPCFRead)
 	s.mux.HandleFunc("GET /api/v1/evsecc/{ski}", s.handleEVSECCRead)
 	s.mux.HandleFunc("GET /api/v1/evsoc/{ski}", s.handleEVSOCRead)
@@ -72,33 +75,35 @@ func entityHint(r *http.Request) ([]uint, error) {
 // handlers used: entity ambiguity -> 409 with candidates, not-found -> 404, anything else
 // (a real upstream/SPINE error) -> 502, matching "peer_rpc_error" semantics. A current limit
 // on phases the device does not declare is the caller's mistake, not the peer's -> 422. So is
-// a write to a function the device does not declare writable, which is never sent -> 422.
+// a write to a function the device does not declare writable, which is never sent -> 422. A
+// request the specification does not allow is refused before anything is sent -> 400.
 func writeUsecaseError(w http.ResponseWriter, err error) {
 	var notWritable *eebusgo.FunctionNotWritableError
-	if errors.As(err, &notWritable) {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
+	var invalid *eebusgo.InvalidRequestError
+	var ambiguous *eebusgo.EntityAmbiguousError
+	var notFound *eebusgo.NotFoundError
+	var phase *eebusgo.PhaseNotDeclaredError
+	status, body := http.StatusBadGateway, any(map[string]string{"error": "peer_rpc_error", "detail": err.Error()})
+	switch {
+	case errors.As(err, &notWritable):
+		status, body = http.StatusUnprocessableEntity, map[string]any{
 			"error": "function_not_writable", "detail": notWritable.Error(),
 			"feature": notWritable.Feature, "function": notWritable.Function,
-		})
-		return
+		}
+	case errors.As(err, &invalid):
+		status, body = http.StatusBadRequest, map[string]string{"error": "bad_request", "detail": invalid.Detail}
+	case errors.As(err, &ambiguous):
+		status, body = http.StatusConflict, map[string]any{
+			"error": "entity_ambiguous", "ski": ambiguous.SKI, "candidates": ambiguous.Candidates,
+		}
+	case errors.As(err, &notFound):
+		status, body = http.StatusNotFound, map[string]string{"error": "not_found", "detail": notFound.Detail}
+	case errors.As(err, &phase):
+		status, body = http.StatusUnprocessableEntity, map[string]any{
+			"error": "phase_not_declared", "detail": phase.Error(), "requested": phase.Requested, "declared": phase.Declared,
+		}
 	}
-	if e, ok := err.(*eebusgo.EntityAmbiguousError); ok {
-		writeJSON(w, http.StatusConflict, map[string]any{
-			"error": "entity_ambiguous", "ski": e.SKI, "candidates": e.Candidates,
-		})
-		return
-	}
-	if e, ok := err.(*eebusgo.NotFoundError); ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "detail": e.Detail})
-		return
-	}
-	if e, ok := err.(*eebusgo.PhaseNotDeclaredError); ok {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
-			"error": "phase_not_declared", "detail": e.Error(), "requested": e.Requested, "declared": e.Declared,
-		})
-		return
-	}
-	writeJSON(w, http.StatusBadGateway, map[string]string{"error": "peer_rpc_error", "detail": err.Error()})
+	writeJSON(w, status, body)
 }
 
 func decodeBody(r *http.Request, v any) error {
@@ -528,20 +533,72 @@ type powerLimitSlotsBody struct {
 	Slots []eebusgo.PowerLimitSlot `json:"slots"`
 }
 
+// handleCEVCWritePowerLimits answers with the curve as sent and the EV's answer to the write
+// in device_result; accepted only says that the testbench sent it.
 func (s *Server) handleCEVCWritePowerLimits(w http.ResponseWriter, r *http.Request) {
-	hint, err := entityHint(r)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_entity_hint", "detail": err.Error()})
-		return
-	}
+	hint, hintErr := entityHint(r)
 	var body powerLimitSlotsBody
-	if err := decodeBody(r, &body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request", "detail": err.Error()})
-		return
+	bodyErr := decodeBody(r, &body)
+	switch {
+	case hintErr != nil:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_entity_hint", "detail": hintErr.Error()})
+	case bodyErr != nil:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request", "detail": bodyErr.Error()})
+	default:
+		if result, err := s.stack.CEVC().WritePowerLimits(r.PathValue("ski"), body.Slots, hint); err == nil {
+			writeJSON(w, http.StatusOK, map[string]any{"accepted": true, "sent": body.Slots, "device_result": result})
+		} else {
+			writeUsecaseError(w, err)
+		}
 	}
-	if err := s.stack.CEVC().WritePowerLimits(r.PathValue("ski"), body.Slots, hint); err != nil {
-		writeUsecaseError(w, err)
-		return
+}
+
+func (s *Server) handleCEVCReadPowerLimits(w http.ResponseWriter, r *http.Request) {
+	hint, err := entityHint(r)
+	if err == nil {
+		var curve eebusgo.PowerLimitCurve
+		if curve, err = s.stack.CEVC().ReadPowerLimits(r.PathValue("ski"), hint); err == nil {
+			writeJSON(w, http.StatusOK, curve)
+		} else {
+			writeUsecaseError(w, err)
+		}
+	} else {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_entity_hint", "detail": err.Error()})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"accepted": true, "sent": body.Slots})
+}
+
+// EVCS scenario 1: the station's bills, and a charging session summary for one of them.
+
+func (s *Server) handleEVCSRead(w http.ResponseWriter, r *http.Request) {
+	hint, err := entityHint(r)
+	if err == nil {
+		var reading eebusgo.EVCSReading
+		if reading, err = s.stack.EVCS().Read(r.PathValue("ski"), hint); err == nil {
+			writeJSON(w, http.StatusOK, reading)
+		} else {
+			writeUsecaseError(w, err)
+		}
+	} else {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_entity_hint", "detail": err.Error()})
+	}
+}
+
+// handleEVCSWriteSummary answers with the bill as sent and the station's answer to the write
+// in device_result; accepted only says that the testbench sent it.
+func (s *Server) handleEVCSWriteSummary(w http.ResponseWriter, r *http.Request) {
+	hint, hintErr := entityHint(r)
+	var body eebusgo.ChargingSummary
+	bodyErr := decodeBody(r, &body)
+	switch {
+	case hintErr != nil:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_entity_hint", "detail": hintErr.Error()})
+	case bodyErr != nil:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request", "detail": bodyErr.Error()})
+	default:
+		if written, err := s.stack.EVCS().WriteSummary(r.PathValue("ski"), body, hint); err == nil {
+			writeJSON(w, http.StatusOK, written)
+		} else {
+			writeUsecaseError(w, err)
+		}
+	}
 }

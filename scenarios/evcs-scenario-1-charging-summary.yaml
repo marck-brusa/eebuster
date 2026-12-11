@@ -1,0 +1,42 @@
+name: evcs-scenario-1-charging-summary
+description: >
+  Plays the energy broker of EV Charging Summary (EEBus UC TS EV Charging Summary V1.0.1,
+  scenario 1): binds to the station's Bill feature, writes a charging session summary to the
+  bill the station asks a summary for, or else its first writable one, and requires the
+  station to report the same figures on readback. The summary carries 12.5 kWh for 3.75 EUR
+  over two hours, 40 % of the energy and 25 % of the cost self-produced, the rest from the
+  grid. The station's own answer to the write is in the request evidence (device_result).
+  The readback checks the station's first bill, so a station that holds several bills needs
+  its bill id passed in a copy of this test case.
+covers: "EVCS scenario 1: a charging summary written and read back with its total, grid and self-produced shares."
+goal: "Proves the station takes a charging summary and holds it as written."
+hint: "Some stations take a summary only while a vehicle is connected or shortly after."
+category: EVCS
+risk: live-control
+spec: {use_case: EVCS, scenario: 1, requirements: [EVCS-001, EVCS-002, EVCS-003, EVCS-004, EVCS-005, EVCS-006], verification: readback}
+requires:
+  capabilities: [evcs.read, evcs.write]
+  use_cases: [evChargingSummary]
+  scenarios: [1]
+peer: device-under-test
+steps:
+  - wait_connected: {timeout: 30s}
+  - put:
+      path: "/api/v1/evcs/{peer.ski}/summary"
+      body: {energy_wh: 12500, cost: 3.75, currency: EUR, duration_s: 7200, self_produced_energy_pct: 40, self_produced_cost_pct: 25}
+  - sleep: 2
+  - assert:
+      get: "/api/v1/evcs/{peer.ski}"
+      equals:
+        bills.0.bill_type: chargingSummary
+        bills.0.total.unit: Wh
+        bills.0.total.value: 12500
+        bills.0.total.cost_type: absolutePrice
+        bills.0.total.currency: EUR
+        bills.0.total.cost: 3.75
+        bills.0.positions.0.position_type: gridElectricEnergy
+        bills.0.positions.0.value_percentage: 60
+        bills.0.positions.0.cost_percentage: 75
+        bills.0.positions.1.position_type: selfProducedElectricEnergy
+        bills.0.positions.1.value_percentage: 40
+        bills.0.positions.1.cost_percentage: 25

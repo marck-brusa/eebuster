@@ -57,11 +57,16 @@ The primary adapter provides typed operations for:
     and operating state.
 - Optimization of Self-Consumption During EV Charging (OSCEV)
   - per-phase current recommendations read/write and declared constraints.
+- Coordinated EV Charging (CEVC)
+  - power limitation curve write (scenario 2) and read-back of the vehicle's curve.
+- EV Charging Summary (EVCS), as energy broker
+  - the station's bills read; a charging summary written (scenario 1): total energy and cost,
+    self-produced and grid shares.
 - Heat pump compressor flexibility (OHPCF)
   - flexibility offer read (optional power consumption, pausability, run windows).
 - Simulated devices
-  - LPC limits, MPC measurements, and optionally a vehicle with EVCC/EVCEM/EVSOC/OPEV whose
-    charging current and state of charge respond to limits.
+  - LPC limits, MPC measurements, an EVCS bill on the station, and optionally a vehicle with
+    EVCC/EVCEM/EVSOC/OPEV whose charging current and state of charge respond to limits.
 - Message trace
   - raw frame list with cursor polling, single-frame lookup with the wire payload;
   - conformance summary aggregated by rule, split into errors and warnings.

@@ -64,12 +64,12 @@ var useCaseCatalog = map[string]useCaseCatalogEntry{
 	"evChargingSummary": {
 		Acronym: "EVCS", Title: "EV Charging Summary", Domain: "e-mobility",
 		Description:     "The charging session summary an energy broker sends to the station.",
-		TypedOperations: []string{},
+		TypedOperations: []string{"bills", "charging summary"},
 	},
 	"coordinatedEvCharging": {
 		Acronym: "CEVC", Title: "Coordinated EV Charging", Domain: "e-mobility",
-		Description:     "Charge strategy, energy demand, and charge plan.",
-		TypedOperations: []string{"snapshot"},
+		Description:     "Charge strategy, energy demand, charge plan, and power limitation curve.",
+		TypedOperations: []string{"snapshot", "power limitation curve"},
 	},
 	"measurementOfElectricityDuringEvCharging": {
 		Acronym: "EVCEM", Title: "Measurement of Electricity During EV Charging", Domain: "e-mobility",

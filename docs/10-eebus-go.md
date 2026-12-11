@@ -72,6 +72,11 @@ frame loss into a test failure.
 - **LPC, LPP** — consumption and production limits, failsafe values, nominal maximum, heartbeat;
 - **MPC, MGCP** — power measurements and grid connection point;
 - **EV, PV, battery** — vehicle, generation and storage data when advertised.
+- **EVCS** — the energy broker of EV Charging Summary. eebus-go has no implementation of it, so
+  `internal/eebusgo/evcs.go` builds it on eebus-go's use case base (`usecases/usecase`) the way
+  eebus-go builds its own, and talks to the station's Bill feature through spine-go: it binds,
+  subscribes and reads when a station starts supporting scenario 1, and writes a summary as a
+  partial write where the station declares one.
 
 Registration only makes the call surface available. The peer must still advertise a matching use
 case for a call to resolve.

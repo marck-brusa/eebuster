@@ -861,6 +861,37 @@ tr.phase-asym .phase-bar{background:var(--amber)}
             <pre class="raw uc-output" id="out-current" data-i18n="uc.noRequest">No request yet.</pre>
           </div>
           <div class="panel uc-card">
+            <div class="panel-head"><div><div class="uc-code">CEVC</div><h3 data-i18n="uc.cevc.title">Power limitation curve</h3></div><span class="badge" data-support="coordinatedEvCharging" data-i18n="badge.unknown">unknown</span></div>
+            <div class="live-warning"><strong>!</strong><span data-i18n="cevc.warning">The curve caps the EV's charging power slot by slot, starting now.</span></div>
+            <div id="cevc-slots"></div>
+            <div class="button-row" style="margin-top:9px">
+              <button class="small" data-cevc-add data-i18n="btn.addSlot">Add slot</button>
+            </div>
+            <div class="button-row" style="margin-top:9px">
+              <button class="primary" data-cevc-write data-i18n="btn.sendCurve">Send curve</button>
+              <button data-uc-read="cevc" data-i18n="btn.readCurve">Read curve</button>
+            </div>
+            <pre class="raw uc-output" id="out-cevc" data-i18n="uc.noRequest">No request yet.</pre>
+          </div>
+          <div class="panel uc-card">
+            <div class="panel-head"><div><div class="uc-code">EVCS</div><h3 data-i18n="uc.evcs.title">Charging summary</h3></div><span class="badge" data-support="evChargingSummary" data-i18n="badge.unknown">unknown</span></div>
+            <div class="muted" id="evcs-request" style="font-size:11px" data-i18n="evcs.hint">The station asks for a summary once charging finished. Read its bills to see which bill and whether it is writable.</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:6px">
+              <div class="field" style="margin:0"><label for="evcs-energy" data-i18n="evcs.energy">Energy (Wh)</label><input id="evcs-energy" type="number" min="0" step="1" value="12500"></div>
+              <div class="field" style="margin:0"><label for="evcs-cost" data-i18n="evcs.cost">Cost</label><input id="evcs-cost" type="number" min="0" step="0.01" value="3.75"></div>
+              <div class="field" style="margin:0"><label for="evcs-currency" data-i18n="evcs.currency">Currency</label><input id="evcs-currency" type="text" maxlength="3" value="EUR"></div>
+              <div class="field" style="margin:0"><label for="evcs-self-energy" data-i18n="evcs.selfEnergy">Self-produced energy (%)</label><input id="evcs-self-energy" type="number" min="0" max="100" step="1" value="40"></div>
+              <div class="field" style="margin:0"><label for="evcs-self-cost" data-i18n="evcs.selfCost">Self-produced cost (%)</label><input id="evcs-self-cost" type="number" min="0" max="100" step="1" value="25"></div>
+              <div class="field" style="margin:0"><label for="evcs-duration" data-i18n="evcs.duration">Session length (min)</label><input id="evcs-duration" type="number" min="0" step="1" value="120"></div>
+            </div>
+            <div class="field" style="margin:6px 0 0;max-width:260px"><label for="evcs-bill" data-i18n="evcs.bill">Bill id (empty: the bill the station asks for)</label><input id="evcs-bill" type="number" min="0" step="1"></div>
+            <div class="button-row" style="margin-top:9px">
+              <button class="primary" data-evcs-write data-i18n="btn.sendSummary">Send summary</button>
+              <button data-uc-read="evcs" data-i18n="btn.readBills">Read bills</button>
+            </div>
+            <pre class="raw uc-output" id="out-evcs" data-i18n="uc.noRequest">No request yet.</pre>
+          </div>
+          <div class="panel uc-card">
             <div class="panel-head"><div><div class="uc-code">OHPCF</div><h3 data-i18n="uc.ohpcf.title">Heat pump flexibility</h3></div><span class="badge" data-support="optimizationOfSelfConsumptionByHeatPumpCompressorFlexibility" data-i18n="badge.unknown">unknown</span></div>
             <div class="button-row"><button data-uc-read="ohpcf" data-i18n="btn.readFlex">Read flexibility offer</button></div>
             <pre class="raw uc-output" id="out-ohpcf" data-i18n="uc.noRequest">No request yet.</pre>
@@ -1156,6 +1187,29 @@ const I18N = {
     "btn.readRecommendations": "Read recommendations",
     "uc.ohpcf.title": "Heat pump flexibility",
     "btn.readFlex": "Read flexibility offer",
+    "uc.cevc.title": "Power limitation curve",
+    "cevc.warning": "The curve caps the EV's charging power slot by slot, starting now.",
+    "cevc.duration": "Duration (s)",
+    "cevc.power": "Max. power (W)",
+    "cevc.noSlots": "Add at least one slot.",
+    "btn.addSlot": "Add slot",
+    "btn.removeSlot": "Remove",
+    "btn.sendCurve": "Send curve",
+    "btn.readCurve": "Read curve",
+    "js.curveSent": "Curve sent",
+    "uc.evcs.title": "Charging summary",
+    "evcs.hint": "The station asks for a summary once charging finished. Read its bills to see which bill and whether it is writable.",
+    "evcs.requested": "The station asks for a charging summary.",
+    "evcs.energy": "Energy (Wh)",
+    "evcs.cost": "Cost",
+    "evcs.currency": "Currency",
+    "evcs.selfEnergy": "Self-produced energy (%)",
+    "evcs.selfCost": "Self-produced cost (%)",
+    "evcs.duration": "Session length (min)",
+    "evcs.bill": "Bill id (empty: the bill the station asks for)",
+    "btn.sendSummary": "Send summary",
+    "btn.readBills": "Read bills",
+    "js.summarySent": "Summary sent",
     "js.obligationApplied": "Obligation limits applied",
     "js.recommendationApplied": "Recommendation limits applied",
     "js.currentReleased": "Current limits released",
@@ -1649,6 +1703,29 @@ const I18N = {
     "btn.readRecommendations": "Empfehlungen lesen",
     "uc.ohpcf.title": "Wärmepumpen-Flexibilität",
     "btn.readFlex": "Flexibilitätsangebot lesen",
+    "uc.cevc.title": "Leistungsbegrenzungskurve",
+    "cevc.warning": "Die Kurve begrenzt die Ladeleistung des EV Zeitfenster für Zeitfenster, ab sofort.",
+    "cevc.duration": "Dauer (s)",
+    "cevc.power": "Max. Leistung (W)",
+    "cevc.noSlots": "Mindestens ein Zeitfenster hinzufügen.",
+    "btn.addSlot": "Zeitfenster hinzufügen",
+    "btn.removeSlot": "Entfernen",
+    "btn.sendCurve": "Kurve senden",
+    "btn.readCurve": "Kurve lesen",
+    "js.curveSent": "Kurve gesendet",
+    "uc.evcs.title": "Ladezusammenfassung",
+    "evcs.hint": "Die Ladestation fordert nach dem Laden eine Zusammenfassung an. Rechnungen lesen, um zu sehen, welche Rechnung und ob sie beschreibbar ist.",
+    "evcs.requested": "Die Ladestation fordert eine Ladezusammenfassung an.",
+    "evcs.energy": "Energie (Wh)",
+    "evcs.cost": "Kosten",
+    "evcs.currency": "Währung",
+    "evcs.selfEnergy": "Eigenerzeugte Energie (%)",
+    "evcs.selfCost": "Kostenanteil Eigenerzeugung (%)",
+    "evcs.duration": "Ladedauer (min)",
+    "evcs.bill": "Rechnungs-ID (leer: die angeforderte Rechnung)",
+    "btn.sendSummary": "Zusammenfassung senden",
+    "btn.readBills": "Rechnungen lesen",
+    "js.summarySent": "Zusammenfassung gesendet",
     "js.obligationApplied": "Verpflichtungsgrenzen angewendet",
     "js.recommendationApplied": "Empfehlungsgrenzen angewendet",
     "js.currentReleased": "Stromgrenzen aufgehoben",
@@ -2142,6 +2219,29 @@ const I18N = {
     "btn.readRecommendations": "读取建议限值",
     "uc.ohpcf.title": "热泵灵活性",
     "btn.readFlex": "读取灵活性信息",
+    "uc.cevc.title": "功率限制曲线",
+    "cevc.warning": "该曲线从现在起逐时段限制电动车的充电功率。",
+    "cevc.duration": "时长 (秒)",
+    "cevc.power": "最大功率 (W)",
+    "cevc.noSlots": "请至少添加一个时段。",
+    "btn.addSlot": "添加时段",
+    "btn.removeSlot": "删除",
+    "btn.sendCurve": "发送曲线",
+    "btn.readCurve": "读取曲线",
+    "js.curveSent": "曲线已发送",
+    "uc.evcs.title": "充电摘要",
+    "evcs.hint": "充电结束后，充电桩会请求摘要。读取账单可查看是哪一张账单以及是否可写。",
+    "evcs.requested": "充电桩请求充电摘要。",
+    "evcs.energy": "电量 (Wh)",
+    "evcs.cost": "费用",
+    "evcs.currency": "货币",
+    "evcs.selfEnergy": "自产电量 (%)",
+    "evcs.selfCost": "自产费用占比 (%)",
+    "evcs.duration": "会话时长 (分钟)",
+    "evcs.bill": "账单 ID（留空：充电桩请求的账单）",
+    "btn.sendSummary": "发送摘要",
+    "btn.readBills": "读取账单",
+    "js.summarySent": "摘要已发送",
     "js.obligationApplied": "已应用义务限值",
     "js.recommendationApplied": "已应用建议限值",
     "js.currentReleased": "已解除电流限值",
@@ -3533,7 +3633,7 @@ async function usecaseRead(kind) {
     nominal: `/lpc/${ski}/nominal-max`, heartbeat: `/lpc/${ski}/heartbeat`,
     lpp: `/lpp/${ski}/limit`, mpc: `/mpc/${ski}`, mgcp: `/mgcp/${ski}`,
     opev: `/opev/${ski}`, oscev: `/oscev/${ski}`, ohpcf: `/ohpcf/${ski}`,
-    evsecc: `/evsecc/${ski}`
+    evsecc: `/evsecc/${ski}`, cevc: `/cevc/${ski}/power-limits`, evcs: `/evcs/${ski}`
   };
   let result, output;
   if (kind === "snapshot" || kind === "ev" || kind === "assets") {
@@ -3547,6 +3647,8 @@ async function usecaseRead(kind) {
       : kind === "lpp" ? "out-lpp"
       : kind === "opev" || kind === "oscev" ? "out-current"
       : kind === "ohpcf" ? "out-ohpcf"
+      : kind === "cevc" ? "out-cevc"
+      : kind === "evcs" ? "out-evcs"
       : kind === "evsecc" ? "out-assets"
       : "out-monitoring";
     if (kind === "opev" || kind === "oscev") { applyDeclaredPhases(result.phases); renderCurrentConstraints(result); }
@@ -4004,6 +4106,7 @@ function connectEvents() {
     const record = JSON.parse(event.data);
     appendEvent(record);
     onRunEvent(record);
+    onEvcsEvent(record);
   };
   source.onerror = () => {
     document.getElementById("stream-state").textContent = t("js.reconnecting");
@@ -4199,6 +4302,67 @@ async function writeCurrentLimits(kind, active, forcedValue = null) {
   });
   document.getElementById("out-current").textContent = json(result);
   return result;
+}
+
+// ---- CEVC power limitation curve and EVCS charging summary -----------------------------
+// The curve is a list of slots, each a duration and the most power the EV may draw in it; the
+// summary is the energy, cost and self-produced shares of a session. Both answers carry the
+// device's own result in device_result.
+
+function addCevcSlot(durationS, powerW) {
+  const row = document.createElement("div");
+  row.className = "cevc-slot";
+  row.style.cssText = "display:grid;grid-template-columns:1fr 1fr auto;gap:9px;margin-top:6px;align-items:end";
+  row.innerHTML = `<div class="field" style="margin:0"><label data-i18n="cevc.duration">${esc(t("cevc.duration"))}</label><input type="number" min="1" step="1" data-cevc-duration value="${esc(durationS)}"></div>`
+    + `<div class="field" style="margin:0"><label data-i18n="cevc.power">${esc(t("cevc.power"))}</label><input type="number" min="0" step="100" data-cevc-power value="${esc(powerW)}"></div>`
+    + `<button class="small" data-cevc-remove data-i18n="btn.removeSlot">${esc(t("btn.removeSlot"))}</button>`;
+  row.querySelector("[data-cevc-remove]").addEventListener("click", () => row.remove());
+  document.getElementById("cevc-slots").appendChild(row);
+}
+
+async function writeCevcCurve() {
+  if (!state.selectedSki) throw new Error(t("js.selectDeviceFirst"));
+  const entity = document.getElementById("uc-entity").value;
+  const slots = [...document.querySelectorAll("#cevc-slots .cevc-slot")].map(row => ({
+    duration_s: Number(row.querySelector("[data-cevc-duration]").value),
+    power_w: Number(row.querySelector("[data-cevc-power]").value),
+  }));
+  if (!slots.length) throw new Error(t("cevc.noSlots"));
+  const result = await api(withEntity(`/cevc/${encodeURIComponent(state.selectedSki)}/power-limits`, entity), {
+    method: "PUT", headers: {"content-type": "application/json"}, body: JSON.stringify({slots}),
+  });
+  document.getElementById("out-cevc").textContent = json(result);
+  return result;
+}
+
+async function writeEvcsSummary() {
+  if (!state.selectedSki) throw new Error(t("js.selectDeviceFirst"));
+  const entity = document.getElementById("uc-entity").value;
+  const value = id => document.getElementById(id).value;
+  const body = {
+    energy_wh: Number(value("evcs-energy")),
+    cost: Number(value("evcs-cost")),
+    currency: value("evcs-currency").trim().toUpperCase(),
+    duration_s: Number(value("evcs-duration")) * 60,
+    self_produced_energy_pct: Number(value("evcs-self-energy")),
+    self_produced_cost_pct: Number(value("evcs-self-cost")),
+  };
+  if (value("evcs-bill") !== "") body.bill_id = Number(value("evcs-bill"));
+  const result = await api(withEntity(`/evcs/${encodeURIComponent(state.selectedSki)}/summary`, entity), {
+    method: "PUT", headers: {"content-type": "application/json"}, body: JSON.stringify(body),
+  });
+  document.getElementById("out-evcs").textContent = json(result);
+  return result;
+}
+
+// A station that asks for a charging summary (EVCS-009) says so on the EVCS card.
+function onEvcsEvent(record) {
+  if (record.event === "cem-evcs-DataUpdateBillUpdateRequired" && record.ski === state.selectedSki) {
+    const note = document.getElementById("evcs-request");
+    note.dataset.i18n = "evcs.requested";
+    note.innerHTML = t("evcs.requested");
+    toast(t("evcs.requested"));
+  }
 }
 
 // ---- Charge profile builder ------------------------------------------------------------
@@ -4824,6 +4988,14 @@ document.addEventListener("click", event => {
     if (!d.contains(event.target)) d.removeAttribute("open");
   });
 }, true);
+[[120, 4000], [120, 5000], [120, 6000]].forEach(([durationS, powerW]) => addCevcSlot(durationS, powerW));
+document.querySelector("[data-cevc-add]").addEventListener("click", () => addCevcSlot(120, 4000));
+document.querySelector("[data-cevc-write]").addEventListener("click", event =>
+  action(event.currentTarget, writeCevcCurve, t("js.curveSent"))
+    .catch(error => { document.getElementById("out-cevc").textContent = errorDetail(error); }));
+document.querySelector("[data-evcs-write]").addEventListener("click", event =>
+  action(event.currentTarget, writeEvcsSummary, t("js.summarySent"))
+    .catch(error => { document.getElementById("out-evcs").textContent = errorDetail(error); }));
 document.querySelectorAll("[data-current-write]").forEach(button => button.addEventListener("click", event =>
   action(event.currentTarget, () => writeCurrentLimits(event.currentTarget.dataset.currentWrite, true),
     event.currentTarget.dataset.currentWrite === "opev" ? t("js.obligationApplied") : t("js.recommendationApplied")
@@ -4910,7 +5082,7 @@ document.querySelectorAll("#range-buttons button").forEach(button => button.addE
 document.querySelectorAll("[data-uc-read]").forEach(button => button.addEventListener("click", () => {
   const kind = button.dataset.ucRead;
   action(button, () => usecaseRead(kind), t("js.readDone")).catch(error => {
-    const output = ["lpc","failsafe","nominal","heartbeat"].includes(kind) ? "out-lpc" : kind === "lpp" ? "out-lpp" : ["ev","assets","evsecc"].includes(kind) ? "out-assets" : ["opev","oscev"].includes(kind) ? "out-current" : kind === "ohpcf" ? "out-ohpcf" : "out-monitoring";
+    const output = ["lpc","failsafe","nominal","heartbeat"].includes(kind) ? "out-lpc" : kind === "lpp" ? "out-lpp" : ["ev","assets","evsecc"].includes(kind) ? "out-assets" : ["opev","oscev"].includes(kind) ? "out-current" : kind === "ohpcf" ? "out-ohpcf" : kind === "cevc" ? "out-cevc" : kind === "evcs" ? "out-evcs" : "out-monitoring";
     document.getElementById(output).textContent = errorDetail(error);
   });
 }));

@@ -3,8 +3,10 @@ package eebusgo
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	eebusapi "github.com/enbility/eebus-go/api"
+	spineapi "github.com/enbility/spine-go/api"
 	spinemodel "github.com/enbility/spine-go/model"
 )
 
@@ -47,4 +49,62 @@ func keyValueNotWritable(err error) error {
 
 func timeSeriesNotWritable(err error) error {
 	return notWritable(err, spinemodel.FeatureTypeTypeTimeSeries, spinemodel.FunctionTypeTimeSeriesListData)
+}
+
+// The states of a DeviceResult.
+const (
+	ResultAccepted = "accepted"
+	ResultRejected = "rejected"
+	ResultNoAnswer = "no_answer"
+)
+
+// DeviceResult is the device's answer to a write: accepted, rejected with the device's error,
+// or no_answer when no result arrived within refreshTimeout.
+type DeviceResult struct {
+	Status      string `json:"status"`
+	ErrorNumber *uint  `json:"error_number,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+// String is the result as a reader sees it, such as "rejected: error 7 (not allowed)".
+func (r DeviceResult) String() string {
+	text := r.Status
+	if r.ErrorNumber != nil {
+		text = fmt.Sprintf("%s: error %d", text, *r.ErrorNumber)
+	}
+	if r.Description != "" {
+		text = fmt.Sprintf("%s (%s)", text, r.Description)
+	}
+	return text
+}
+
+// awaitResult waits up to refreshTimeout for the device's answer to the request behind
+// counter. A reply instead of a result counts as accepted.
+func awaitResult(feature responder, counter spinemodel.MsgCounterType) DeviceResult {
+	result := DeviceResult{Status: ResultNoAnswer}
+	answers := make(chan DeviceResult, 1)
+	answered := func(msg spineapi.ResponseMessage) {
+		select {
+		case answers <- resultOf(msg):
+		default:
+		}
+	}
+	if feature.AddResponseCallback(counter, answered) == nil {
+		select {
+		case result = <-answers:
+		case <-time.After(refreshTimeout):
+		}
+	}
+	return result
+}
+
+func resultOf(msg spineapi.ResponseMessage) DeviceResult {
+	result := DeviceResult{Status: ResultAccepted}
+	if data, ok := msg.Data.(*spinemodel.ResultDataType); ok {
+		if failure := spinemodel.NewErrorTypeFromResult(data); failure != nil {
+			number := uint(failure.ErrorNumber)
+			result = DeviceResult{Status: ResultRejected, ErrorNumber: &number, Description: deref(failure.Description)}
+		}
+	}
+	return result
 }

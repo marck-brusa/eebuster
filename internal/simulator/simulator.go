@@ -191,6 +191,9 @@ func New(cfg config.SimulatedDevice, dataDir string, logLevel eebusgo.LogLevel, 
 		return nil, fmt.Errorf("simulator %s: adding mu/mpc: %w", cfg.ID, err)
 	}
 	d.mpc = mpcUC
+	if entityType == spinemodel.EntityTypeTypeEVSE {
+		addChargingSummary(cfg.ID, localEntity)
+	}
 
 	if err := svc.LocalDevice().Events().Subscribe(d); err != nil {
 		return nil, fmt.Errorf("simulator %s: subscribing to SPINE events: %w", cfg.ID, err)

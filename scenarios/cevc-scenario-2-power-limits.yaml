@@ -1,0 +1,38 @@
+name: cevc-scenario-2-power-limits
+description: >
+  Writes a maximum power limitation curve of three two-minute slots, 4000, 5000 and 6000 W,
+  to the vehicle (Coordinated EV Charging, EEBus UC TS Coordinated EV Charging V1.0.1,
+  scenario 2) and requires the vehicle to report the same slots on readback. The curve goes
+  to the constraints time series the vehicle declares, every slot with its duration; the
+  vehicle's own answer to the write is in the request evidence (device_result). The curve is
+  far shorter than the 48 hours an energy guard sends in operation (CEVC-011): it checks the
+  write path, not a charging plan, and lapses on its own after six minutes.
+covers: "CEVC scenario 2: a three-slot power limitation curve written and read back."
+goal: "Proves the vehicle takes a power limitation curve and holds it as written."
+hint: "Needs a vehicle; some vehicles announce CEVC only while a session runs."
+category: CEVC
+risk: live-control
+spec: {use_case: CEVC, scenario: 2, requirements: [CEVC-007, CEVC-017], verification: readback}
+requires:
+  vehicle: true
+  capabilities: [cevc.read, cevc.write]
+  use_cases: [coordinatedEvCharging]
+  scenarios: [2]
+peer: device-under-test
+steps:
+  - wait_connected: {timeout: 30s}
+  - put:
+      path: "/api/v1/cevc/{peer.ski}/power-limits"
+      body:
+        slots:
+          - {duration_s: 120, power_w: 4000}
+          - {duration_s: 120, power_w: 5000}
+          - {duration_s: 120, power_w: 6000}
+  - sleep: 2
+  - assert:
+      get: "/api/v1/cevc/{peer.ski}/power-limits"
+      equals:
+        slots.0.power_w: 4000
+        slots.0.duration_s: 120
+        slots.1.power_w: 5000
+        slots.2.power_w: 6000

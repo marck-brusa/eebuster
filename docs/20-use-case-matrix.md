@@ -13,8 +13,8 @@ human-readable labels; it never invents support.
 | MGCP | `monitoringOfGridConnectionPoint` | Grid power, energy, phase values, frequency |
 | EVCC | `evCommissioningAndConfiguration` | Connected state, charge state, sleep mode, standard, identity, manufacturer, limits |
 | EVSECC | `evseCommissioningAndConfiguration` | Station identity (vendor, brand, serial, software revision), operating state |
-| EVCS | `evChargingSummary` | Advertisement only: the scenario check, no typed read |
-| CEVC | `coordinatedEvCharging` | Strategy, demand, charge plan |
+| EVCS | `evChargingSummary` | The station's bills read; a charging summary written to it (energy, cost, self-produced and grid shares) |
+| CEVC | `coordinatedEvCharging` | Strategy, demand, charge plan; power limitation curve written and read back |
 | EVCEM | `measurementOfElectricityDuringEvCharging` | Phases, current, power, charged energy |
 | EVSOC | `evStateOfCharge` | Vehicle state of charge |
 | VAPD | `visualizationOfAggregatedPhotovoltaicData` | Power, peak power, total yield |
@@ -41,7 +41,9 @@ sub-entity of the charging station -- SPINE entity `[1,1]` -- advertising EVCC, 
 and OPEV, with a battery that fills and per-phase currents that follow whatever limit is in
 force. That makes every EV scenario except the LPP/MGCP/OHPCF ones runnable without
 hardware, including the OPEV write path, which on real hardware needs a vehicle physically
-present.
+present. The station itself offers EVCS: one bill that asks the energy broker for a charging
+summary and takes it as a partial write. The simulated vehicle does not offer CEVC, so the
+power limitation curve needs a real vehicle.
 
 The EV side is built from SPINE server features directly (`internal/simulator/ev.go`):
 eebus-go implements these use cases only for the CEM, since the other half is firmware in a
@@ -49,7 +51,7 @@ real vehicle.
 
 ## Scenario library
 
-106 test cases, grouped as the test runner and the report group them. *Sc.* is the
+108 test cases, grouped as the test runner and the report group them. *Sc.* is the
 scenario of the use case the test case checks; *Reference* names the abstract test case of the
 EEBUS High-Level Test Specification (LPC, LPP, MPC, MGCP) or the requirement ids of the use case
 specification. Test cases that also check what a VDE FNN control box relies on cite its
@@ -130,7 +132,9 @@ device state; those are skipped as not verifiable on the wire.
 | EVSECC | `evsecc-scenario-1-manufacturer` | 1 | read-only | readback | EVSECC-010, EVSECC-011, EVSECC-012, EVSECC-013, EVSECC-014, EVSECC-015 | EVSECC scenario 1: at least one recommended manufacturer field of the station. |
 | EVSECC | `evsecc-scenario-2-operating-state` | 2 | read-only | readback | EVSECC-020 | EVSECC scenario 2: the station's operating state, normalOperation or failure. |
 | EVSECC | `evsecc-scenarios-advertised` |  | read-only | wire |  | EVSECC: the advertised scenarios against the specification's mandatory scenarios. |
+| EVCS | `evcs-scenario-1-charging-summary` | 1 | live-control | readback | EVCS-001, EVCS-002, EVCS-003, EVCS-004, EVCS-005, EVCS-006 | EVCS scenario 1: a charging summary written and read back with its total, grid and self-produced shares. |
 | EVCS | `evcs-scenarios-advertised` |  | read-only | wire |  | EVCS: the advertised scenarios against the specification's mandatory scenarios. |
+| CEVC | `cevc-scenario-2-power-limits` | 2 | live-control | readback | CEVC-007, CEVC-017 | CEVC scenario 2: a three-slot power limitation curve written and read back. |
 | CEVC | `cevc-scenarios-advertised` |  | read-only | wire |  | CEVC: the advertised scenarios against the specification's mandatory scenarios. |
 | EVCEM | `evcem-scenario-1-current` | 1 | read-only | readback |  | EVCEM scenario 1: the charging current per phase, plausible in ampere and not 0 A while charging. |
 | EVCEM | `evcem-scenario-2-power` | 2 | read-only | readback | EVCEM-003, EVCEM-004 | EVCEM scenario 2: the charging power per phase, plausible in watt. |

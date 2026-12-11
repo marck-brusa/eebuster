@@ -424,9 +424,14 @@ paths:
       responses: { "200": { description: OK }, "422": { description: "phase_not_declared or function_not_writable; nothing was sent" } }
 
   /api/v1/cevc/{ski}/power-limits:
+    get:
+      tags: [use-cases]
+      summary: Read back the CEVC power limitation curve (scenario 2) the EV holds - its constraints series with series id, writable flag, slot count limits and each slot's duration and maximum power
+      parameters: [{name: ski, in: path, required: true, schema: {type: string}}, {name: entity, in: query, schema: {type: string}}]
+      responses: { "200": { description: OK } }
     put:
       tags: [use-cases]
-      summary: Write a CEVC power limitation curve (scenario 2) - consecutive slots of duration and maximum power
+      summary: Write a CEVC power limitation curve (scenario 2) - consecutive slots of duration and maximum power. The answer carries the EV's result in device_result (accepted, rejected with error_number and description, or no_answer); accepted says only that the curve was sent
       parameters: [{name: ski, in: path, required: true, schema: {type: string}}, {name: entity, in: query, schema: {type: string}}]
       requestBody:
         required: true
@@ -443,6 +448,34 @@ paths:
                       duration_s: {type: number, example: 900}
                       power_w: {type: number, example: 4000}
       responses: { "200": { description: OK }, "422": { description: "function_not_writable: the device does not declare the function writable; nothing was sent" } }
+
+  /api/v1/evcs/{ski}:
+    get:
+      tags: [use-cases]
+      summary: EV charging summary (EVCS) - the station's Bill feature as the testbench's energy broker sees it - subscription and binding, whether billListData is writable (and partially), the bills the station describes (writeable, update_required, supported types, position counts) and the bills it holds
+      parameters: [{name: ski, in: path, required: true, schema: {type: string}}, {name: entity, in: query, schema: {type: string}}]
+      responses: { "200": { description: OK } }
+
+  /api/v1/evcs/{ski}/summary:
+    put:
+      tags: [use-cases]
+      summary: Send the station a charging session summary (EVCS scenario 1) - total energy in Wh, total cost with its currency, and the self-produced shares of energy and cost; the grid gets the rest. Without bill_id the bill the station asks a summary for is used, else its first writable one. The testbench binds first and writes partially where the station allows it. The answer carries the bill as sent and the station's result in device_result; accepted says only that the summary was sent
+      parameters: [{name: ski, in: path, required: true, schema: {type: string}}, {name: entity, in: query, schema: {type: string}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bill_id: {type: integer, example: 0}
+                energy_wh: {type: number, example: 12500}
+                cost: {type: number, example: 3.75}
+                currency: {type: string, example: EUR, description: "ISO 4217 code, EUR when absent"}
+                duration_s: {type: number, example: 7200, description: "session length; dates the summary as ending now"}
+                self_produced_energy_pct: {type: number, example: 40}
+                self_produced_cost_pct: {type: number, example: 25}
+      responses: { "200": { description: OK }, "400": { description: "bad_request: a negative value, a share outside 0-100, a malformed currency, or no writable bill to choose; nothing was sent" }, "422": { description: "function_not_writable: the station does not declare billListData writable; nothing was sent" } }
 
   /api/v1/ohpcf/{ski}:
     get:

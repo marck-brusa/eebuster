@@ -29,35 +29,35 @@ type PowerLimitSlot struct {
 //     PowerLimitationCurve").
 //
 // So the constraints of the writeable constraints series are used, and every slot carries its
-// duration alongside the time period.
-func (c *CEVC) WritePowerLimits(ski string, slots []PowerLimitSlot, entityHint []uint) error {
+// duration alongside the time period. The EV's answer to the write comes back with it.
+func (c *CEVC) WritePowerLimits(ski string, slots []PowerLimitSlot, entityHint []uint) (DeviceResult, error) {
 	entity, err := resolveEntity(c.uc.RemoteEntitiesScenarios(), ski, entityHint)
 	if err != nil {
-		return err
+		return DeviceResult{}, err
 	}
 	if len(slots) == 0 {
-		return fmt.Errorf("slots must carry at least one entry")
+		return DeviceResult{}, fmt.Errorf("slots must carry at least one entry")
 	}
 	for _, slot := range slots {
 		if slot.DurationS <= 0 {
-			return fmt.Errorf("duration_s must be positive")
+			return DeviceResult{}, fmt.Errorf("duration_s must be positive")
 		}
 	}
 
 	timeSeries, err := client.NewTimeSeries(c.uc.LocalEntity, entity)
 	if err != nil {
-		return fmt.Errorf("time series feature unavailable: %w", err)
+		return DeviceResult{}, fmt.Errorf("time series feature unavailable: %w", err)
 	}
 	filter := spinemodel.TimeSeriesDescriptionDataType{
 		TimeSeriesType: util.Ptr(spinemodel.TimeSeriesTypeTypeConstraints),
 	}
 	descriptions, err := timeSeries.GetDescriptionsForFilter(filter)
 	if err != nil || len(descriptions) == 0 {
-		return fmt.Errorf("device announces no writeable constraints time series")
+		return DeviceResult{}, fmt.Errorf("device announces no writeable constraints time series")
 	}
 	seriesID := descriptions[0].TimeSeriesId
 	if err := checkSlotCount(timeSeries, seriesID, len(slots)); err != nil {
-		return err
+		return DeviceResult{}, err
 	}
 
 	timeSeriesSlots := make([]spinemodel.TimeSeriesSlotType, 0, len(slots))
@@ -76,7 +76,7 @@ func (c *CEVC) WritePowerLimits(ski string, slots []PowerLimitSlot, entityHint [
 		total += duration
 	}
 
-	_, err = timeSeries.WriteData([]spinemodel.TimeSeriesDataType{{
+	counter, err := timeSeries.WriteData([]spinemodel.TimeSeriesDataType{{
 		TimeSeriesId: seriesID,
 		TimePeriod: &spinemodel.TimePeriodType{
 			StartTime: spinemodel.NewAbsoluteOrRelativeTimeType("PT0S"),
@@ -84,7 +84,11 @@ func (c *CEVC) WritePowerLimits(ski string, slots []PowerLimitSlot, entityHint [
 		},
 		TimeSeriesSlot: timeSeriesSlots,
 	}})
-	return timeSeriesNotWritable(err)
+	result := DeviceResult{Status: ResultNoAnswer}
+	if err == nil && counter != nil {
+		result = awaitResult(timeSeries, *counter)
+	}
+	return result, timeSeriesNotWritable(err)
 }
 
 // checkSlotCount enforces the slot count the device announced for this very series, so a curve
@@ -106,4 +110,116 @@ func checkSlotCount(timeSeries *client.TimeSeries, seriesID *spinemodel.TimeSeri
 		}
 	}
 	return nil
+}
+
+// PowerLimitCurve is the power limitation curve the EV holds (CEVC scenario 2): its
+// constraints series, with the slot counts the EV accepts and the slots it reports.
+type PowerLimitCurve struct {
+	Entity       []uint                `json:"entity"`
+	SeriesID     *uint                 `json:"series_id"`
+	Writable     *bool                 `json:"writable"`
+	SlotCountMin *uint                 `json:"slot_count_min"`
+	SlotCountMax *uint                 `json:"slot_count_max"`
+	Start        string                `json:"start,omitempty"`
+	End          string                `json:"end,omitempty"`
+	Slots        []PowerLimitSlotState `json:"slots"`
+}
+
+// PowerLimitSlotState is one slot of the curve as the EV reports it.
+type PowerLimitSlotState struct {
+	SlotID    *uint    `json:"slot_id"`
+	Start     string   `json:"start,omitempty"`
+	End       string   `json:"end,omitempty"`
+	DurationS *float64 `json:"duration_s"`
+	PowerW    *float64 `json:"power_w"`
+}
+
+// ReadPowerLimits requests the EV's time series descriptions, constraints and data, then
+// reports its constraints series, the one a power limitation curve is written to.
+func (c *CEVC) ReadPowerLimits(ski string, entityHint []uint) (PowerLimitCurve, error) {
+	curve := PowerLimitCurve{Slots: []PowerLimitSlotState{}}
+	entity, err := resolveEntity(c.uc.RemoteEntitiesScenarios(), ski, entityHint)
+	var timeSeries *client.TimeSeries
+	if err == nil {
+		curve.Entity = entityAddress(entity)
+		if timeSeries, err = client.NewTimeSeries(c.uc.LocalEntity, entity); err != nil {
+			err = &NotFoundError{Detail: "the entity has no TimeSeries feature the testbench can reach"}
+		}
+	}
+	if err == nil {
+		refresh(
+			readRequest{feature: timeSeries, send: func() (*spinemodel.MsgCounterType, error) {
+				return timeSeries.RequestDescriptions(nil, nil)
+			}},
+			readRequest{feature: timeSeries, send: func() (*spinemodel.MsgCounterType, error) {
+				return timeSeries.RequestConstraints(nil, nil)
+			}},
+			readRequest{feature: timeSeries, send: func() (*spinemodel.MsgCounterType, error) {
+				return timeSeries.RequestData(nil, nil)
+			}})
+		curve = constraintsCurve(timeSeries, curve)
+	}
+	return curve, err
+}
+
+// constraintsCurve fills the curve from the EV's constraints series: its description, its
+// constraints and its slots.
+func constraintsCurve(timeSeries *client.TimeSeries, curve PowerLimitCurve) PowerLimitCurve {
+	filter := spinemodel.TimeSeriesDescriptionDataType{TimeSeriesType: util.Ptr(spinemodel.TimeSeriesTypeTypeConstraints)}
+	descriptions, err := timeSeries.GetDescriptionsForFilter(filter)
+	if err == nil && len(descriptions) > 0 {
+		description := descriptions[0]
+		curve.SeriesID, curve.Writable = uintOf(description.TimeSeriesId), description.TimeSeriesWriteable
+		curve.SlotCountMin, curve.SlotCountMax = slotCounts(timeSeries, description.TimeSeriesId)
+		data, dataErr := timeSeries.GetDataForFilter(spinemodel.TimeSeriesDescriptionDataType{TimeSeriesId: description.TimeSeriesId})
+		if dataErr == nil && len(data) > 0 {
+			if data[0].TimePeriod != nil {
+				curve.Start, curve.End = deref(data[0].TimePeriod.StartTime), deref(data[0].TimePeriod.EndTime)
+			}
+			for _, slot := range data[0].TimeSeriesSlot {
+				curve.Slots = append(curve.Slots, slotState(slot))
+			}
+		}
+	}
+	return curve
+}
+
+func slotCounts(timeSeries *client.TimeSeries, seriesID *spinemodel.TimeSeriesIdType) (*uint, *uint) {
+	var countMin, countMax *uint
+	constraints, err := timeSeries.GetConstraints()
+	if err == nil && seriesID != nil {
+		for _, constraint := range constraints {
+			if constraint.TimeSeriesId != nil && *constraint.TimeSeriesId == *seriesID {
+				countMin, countMax = uintOf(constraint.SlotCountMin), uintOf(constraint.SlotCountMax)
+			}
+		}
+	}
+	return countMin, countMax
+}
+
+// slotState is a slot as the EV reports it.
+func slotState(slot spinemodel.TimeSeriesSlotType) PowerLimitSlotState {
+	state := PowerLimitSlotState{SlotID: uintOf(slot.TimeSeriesSlotId), PowerW: scaled(slot.MaxValue), DurationS: slotDuration(slot)}
+	if slot.TimePeriod != nil {
+		state.Start, state.End = deref(slot.TimePeriod.StartTime), deref(slot.TimePeriod.EndTime)
+	}
+	return state
+}
+
+// slotDuration is a slot's own duration, else the span of its time period when both ends are
+// relative times.
+func slotDuration(slot spinemodel.TimeSeriesSlotType) *float64 {
+	var seconds *float64
+	if slot.Duration != nil {
+		if d, err := slot.Duration.GetTimeDuration(); err == nil {
+			seconds = util.Ptr(d.Seconds())
+		}
+	} else if slot.TimePeriod != nil && slot.TimePeriod.StartTime != nil && slot.TimePeriod.EndTime != nil {
+		start, startErr := slot.TimePeriod.StartTime.GetTimeDuration()
+		end, endErr := slot.TimePeriod.EndTime.GetTimeDuration()
+		if startErr == nil && endErr == nil {
+			seconds = util.Ptr((end - start).Seconds())
+		}
+	}
+	return seconds
 }

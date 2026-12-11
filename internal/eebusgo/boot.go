@@ -116,6 +116,7 @@ type Stack struct {
 	cevc   *CEVC
 	evcem  *EVCEM
 	evsoc  *EVSOC
+	evcs   *EVCS
 	vapd   *VAPD
 	vabd   *VABD
 
@@ -332,6 +333,12 @@ func New(cfg BootConfig) (*Stack, error) {
 		return nil, err
 	}
 	stack.evsoc = &EVSOC{uc: evsocUC}
+
+	evcsUC := newEVCSUseCase(localEntity, stack.propagateEvent)
+	if err := svc.AddUseCase(evcsUC); err != nil {
+		return nil, err
+	}
+	stack.evcs = &EVCS{uc: evcsUC}
 
 	vapdUC := vapd.NewVAPD(localEntity, stack.propagateEvent)
 	if err := svc.AddUseCase(vapdUC); err != nil {

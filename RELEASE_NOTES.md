@@ -1,5 +1,35 @@
 # Release notes
 
+## 1.0.0-rc25
+
+- **The testbench sends charging summaries (EV Charging Summary, EVCS scenario 1).** It
+  announces EVCS as energy broker (actor `CEM`, the same entity as the energy guard). On a
+  station that offers the use case it subscribes and binds to the station's Bill feature and
+  reads the bill descriptions, constraints and bills. `GET /api/v1/evcs/{ski}` reads them
+  back; `PUT /api/v1/evcs/{ski}/summary` writes a summary: total energy in Wh, total cost and
+  currency, the self-produced shares of energy and cost, the grid's as the rest, and
+  optionally the session length. It goes to the bill the station asks a summary for
+  (`updateRequired`), or else its first writable one, or the `bill_id` given. A station that
+  asks for a summary shows up as the event `cem-evcs-DataUpdateBillUpdateRequired` and as a
+  toast on the dashboard. Before, the testbench only checked that a station advertises EVCS;
+  a station waiting for a summary never received one.
+- **CEVC power limitation curves can be read back, and the dashboard can send them.**
+  `GET /api/v1/cevc/{ski}/power-limits` reports the vehicle's constraints series: series id,
+  writable flag, slot count limits, and each slot's duration and maximum power. The new CEVC
+  card on the Use cases page edits a curve slot by slot and sends it.
+- **Writes report the device's own answer.** The answers to the CEVC curve and the EVCS
+  summary carry `device_result`: `accepted`, `rejected` with the device's `error_number` and
+  `description`, or `no_answer` after 3 s. `accepted: true` still only says that the write was
+  sent.
+- New test cases `evcs-scenario-1-charging-summary` (EVCS-001 to EVCS-006) and
+  `cevc-scenario-2-power-limits` (CEVC-007, CEVC-017), both writing and reading back. The
+  built-in simulated station now offers EVCS with one bill, so the summary runs without
+  hardware; the CEVC curve still needs a real vehicle.
+- A request the specification rules out is refused with `400 bad_request` before anything is
+  sent: a negative energy or cost, a share outside 0–100 %, a malformed currency, or no
+  writable bill to choose.
+- New stack capabilities `evcs.read`, `evcs.write` and `cevc.read`.
+
 ## 1.0.0-rc24
 
 - **The EEBUS stack moves to the eebus-go v0.8.0, ship-go v0.7.0 and spine-go v0.8.0

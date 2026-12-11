@@ -69,6 +69,9 @@ Provides:
 - failsafe, nominal maximum, and heartbeat operations;
 - MPC and MGCP reads;
 - combined EV/PV/battery snapshot reads;
+- a CEVC power limitation curve (slots of duration and maximum power) written and read back;
+- an EVCS charging summary written to the station, and the station's bills read; a toast
+  tells when the station asks for a summary;
 
 ### Message trace
 
@@ -174,6 +177,10 @@ All endpoints are under `/api/v1`.
 | GET | `/ohpcf/{ski}` | Heat pump compressor flexibility offer |
 | GET | `/evsecc/{ski}` | Station identity: manufacturer data and operating state |
 | GET | `/evsoc/{ski}` | Vehicle state of charge, capacity, state of health and range, each with its measurement description |
+| GET | `/cevc/{ski}/power-limits` | The power limitation curve the vehicle holds (CEVC scenario 2): its constraints series, slot count limits, and each slot's duration and maximum power |
+| PUT | `/cevc/{ski}/power-limits` | Write a power limitation curve: `{"slots": [{"duration_s": 120, "power_w": 4000}, ...]}`. The answer carries the vehicle's own result in `device_result` (`accepted`, `rejected` with `error_number` and `description`, or `no_answer` after 3 s) |
+| GET | `/evcs/{ski}` | The station's Bill feature (EVCS): subscription and binding, whether `billListData` is writable and partially so, the bills it describes (`writeable`, `update_required`, supported types, position counts) and the bills it holds |
+| PUT | `/evcs/{ski}/summary` | Send a charging summary (EVCS scenario 1): `{"energy_wh": 12500, "cost": 3.75, "currency": "EUR", "duration_s": 7200, "self_produced_energy_pct": 40, "self_produced_cost_pct": 25}`; the grid gets the rest of each share. `bill_id` picks the bill, else the one the station asks a summary for, else its first writable one. The testbench binds first and writes partially where the station allows it; `device_result` as for CEVC |
 | POST | `/opev/heartbeat/start` `/stop` | Energy Guard heartbeat (OPEV scenario 2) |
 | PUT | `/opev/operating-state` | Announce/clear the Energy Guard error state (OPEV scenario 3) |
 | POST | `/oscev/heartbeat/start` `/stop` | CEM heartbeat for OSCEV |
@@ -267,6 +274,8 @@ curl -X POST http://127.0.0.1:8080/api/v1/scenarios/run-all
 
 The API reports actionable failures:
 
+- `400` — a request the specification rules out, so nothing was sent: for example a negative
+  energy or cost, or a share outside 0–100 % in a charging summary (`bad_request`);
 - `404` — peer/entity/resource not found;
 - `409` — ambiguous entity, port conflict, or counterparty conflict;
 - `422` — a request the device's declarations rule out, so nothing was sent: a current limit on

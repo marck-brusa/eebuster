@@ -26,6 +26,12 @@ type NotFoundError struct{ Detail string }
 
 func (e *NotFoundError) Error() string { return e.Detail }
 
+// InvalidRequestError is a request the testbench refuses before it sends anything, because
+// the specification does not allow what it asks for.
+type InvalidRequestError struct{ Detail string }
+
+func (e *InvalidRequestError) Error() string { return e.Detail }
+
 // resolveEntity picks the remote entity to operate on for a given use case (whose current
 // RemoteEntitiesScenarios() is passed in) and peer SKI, matching
 // JsonRpcAdapter.resolve_entity's precedence: an explicit hint wins outright; otherwise a
