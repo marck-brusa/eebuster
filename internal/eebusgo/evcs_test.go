@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	spineapi "github.com/enbility/spine-go/api"
 	spinemodel "github.com/enbility/spine-go/model"
 	"github.com/enbility/spine-go/util"
 )
@@ -227,5 +228,46 @@ func TestScaledReadsTheNumberExactly(t *testing.T) {
 	}
 	if scaled(nil) != nil || scaled(&spinemodel.ScaledNumberType{}) != nil {
 		t.Error("an absent number must read nil")
+	}
+}
+
+func TestWritesPartially(t *testing.T) {
+	cases := []struct{ full, partial, held, want bool }{
+		{full: true, partial: true, held: true, want: true},
+		{full: true, partial: true, held: false, want: false},
+		{full: false, partial: true, held: false, want: true},
+		{full: true, partial: false, held: true, want: false},
+	}
+	for _, c := range cases {
+		if got := writesPartially(c.full, c.partial, c.held); got != c.want {
+			t.Errorf("full %v, partial %v, held %v: got %v", c.full, c.partial, c.held, got)
+		}
+	}
+}
+
+func TestHoldsBill(t *testing.T) {
+	bills := &spinemodel.BillListDataType{BillData: []spinemodel.BillDataType{{BillId: util.Ptr(spinemodel.BillIdType(0))}}}
+	if !holdsBill(bills, util.Ptr(spinemodel.BillIdType(0))) || holdsBill(bills, util.Ptr(spinemodel.BillIdType(1))) {
+		t.Error("the held bill must count as held, another one not")
+	}
+	if holdsBill(nil, util.Ptr(spinemodel.BillIdType(0))) || holdsBill(bills, nil) {
+		t.Error("no bills or no id must not count as held")
+	}
+}
+
+func TestFeatureLinksRecordOnlyAcceptedRequests(t *testing.T) {
+	links := &featureLinks{state: map[spineapi.FeatureRemoteInterface]linkState{}}
+	accepting, refusing := &fakeFeature{}, &fakeFeature{}
+	counter := spinemodel.MsgCounterType(1)
+	links.recordWhenAccepted(refusing, &counter, nil, func(link *linkState) { link.bound = true })
+	links.recordWhenAccepted(accepting, &counter, nil, func(link *linkState) { link.subscribed = true })
+	links.recordWhenAccepted(accepting, nil, nil, func(link *linkState) { link.bound = true })
+	refused := spinemodel.ErrorNumberType(1)
+	for _, cb := range refusing.callbacks {
+		cb(spineapi.ResponseMessage{Data: &spinemodel.ResultDataType{ErrorNumber: &refused}})
+	}
+	accepting.answerAll()
+	if got := links.of(nil); !got.subscribed || got.bound {
+		t.Fatalf("got %+v, want subscribed only", got)
 	}
 }

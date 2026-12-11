@@ -12,7 +12,8 @@
   (`updateRequired`), or else its first writable one, or the `bill_id` given. A station that
   asks for a summary shows up as the event `cem-evcs-DataUpdateBillUpdateRequired` and as a
   toast on the dashboard. Before, the testbench only checked that a station advertises EVCS;
-  a station waiting for a summary never received one.
+  a station waiting for a summary never received one. The summary goes out as a partial
+  write when the station allows one and already holds the bill, else as the full bill list.
 - **CEVC power limitation curves can be read back, and the dashboard can send them.**
   `GET /api/v1/cevc/{ski}/power-limits` reports the vehicle's constraints series: series id,
   writable flag, slot count limits, and each slot's duration and maximum power. The new CEVC

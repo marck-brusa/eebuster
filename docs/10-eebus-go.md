@@ -76,7 +76,13 @@ frame loss into a test failure.
   `internal/eebusgo/evcs.go` builds it on eebus-go's use case base (`usecases/usecase`) the way
   eebus-go builds its own, and talks to the station's Bill feature through spine-go: it binds,
   subscribes and reads when a station starts supporting scenario 1, and writes a summary as a
-  partial write where the station declares one.
+  partial write where the station declares one and already holds the bill; otherwise as the
+  full list. A spine-go server refuses a remote partial write that would add a list entry
+  (`update failed, likely not allowed to write`).
+  spine-go never records a client's accepted subscription or binding: it sends both requests
+  from NodeManagement, the result comes back to NodeManagement, and spine-go waits for it at
+  the client feature, so `HasSubscription` and `HasBinding` stay `false`. EVCS records the
+  station's answers itself from NodeManagement; its `subscribed` and `bound` come from there.
 
 Registration only makes the call surface available. The peer must still advertise a matching use
 case for a call to resolve.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"sync"
 	"time"
 
 	eebusapi "github.com/enbility/eebus-go/api"
@@ -45,10 +46,11 @@ var billFunctions = []spinemodel.FunctionType{
 // specification names the actor CEM, not EnergyBroker.
 type evcsUseCase struct {
 	*usecase.UseCaseBase
+	links *featureLinks
 }
 
 func newEVCSUseCase(localEntity spineapi.EntityLocalInterface, eventCB eebusapi.EntityEventCallback) *evcsUseCase {
-	uc := &evcsUseCase{}
+	uc := &evcsUseCase{links: &featureLinks{state: map[spineapi.FeatureRemoteInterface]linkState{}}}
 	scenarios := []eebusapi.UseCaseScenario{{
 		Scenario:       spinemodel.UseCaseScenarioSupportType(1),
 		Mandatory:      true,
@@ -99,12 +101,12 @@ func (u *evcsUseCase) HandleEvent(payload spineapi.EventPayload) {
 
 // connect is the energy broker's initial communication with a station (EVCS section 3.3):
 // subscribe to and bind with its Bill feature, then read its bill descriptions, constraints
-// and bills. Asking again is harmless: spine-go sends neither request twice once the station
-// accepted it.
+// and bills. Asking again is harmless: a station answers a subscription or binding it holds
+// already with success.
 func (u *evcsUseCase) connect(entity spineapi.EntityRemoteInterface) {
-	if bill, err := newBillAccess(u.LocalEntity, entity); err == nil {
-		_, _ = bill.client.Subscribe()
-		_, _ = bill.client.Bind()
+	if bill, err := newBillAccess(u, entity); err == nil {
+		bill.subscribe()
+		_, _ = bill.bind()
 		for _, function := range billFunctions {
 			_, _ = bill.request(function)
 		}
@@ -205,7 +207,7 @@ func (e *EVCS) Read(ski string, entityHint []uint) (EVCSReading, error) {
 	entity, err := resolveEntity(e.uc.RemoteEntitiesScenarios(), ski, entityHint)
 	var bill *billAccess
 	if err == nil {
-		bill, err = newBillAccess(e.uc.LocalEntity, entity)
+		bill, err = newBillAccess(e.uc, entity)
 	}
 	if err == nil {
 		refresh(bill.reads()...)
@@ -226,7 +228,7 @@ func (e *EVCS) WriteSummary(ski string, summary ChargingSummary, entityHint []ui
 	}
 	var bill *billAccess
 	if err == nil {
-		bill, err = newBillAccess(e.uc.LocalEntity, entity)
+		bill, err = newBillAccess(e.uc, entity)
 	}
 	var billID spinemodel.BillIdType
 	if err == nil {
@@ -246,17 +248,21 @@ func (e *EVCS) WriteSummary(ski string, summary ChargingSummary, entityHint []ui
 }
 
 // billAccess is the station's Bill feature as the testbench reaches it: the local client, the
-// station's Bill server, and eebus-go's client feature for subscribing, binding and following
-// up on requests.
+// station's Bill server, eebus-go's client feature for subscribing, binding and following up
+// on requests, and the local NodeManagement, where the station answers subscribing and
+// binding.
 type billAccess struct {
-	entity spineapi.EntityRemoteInterface
-	local  spineapi.FeatureLocalInterface
-	remote spineapi.FeatureRemoteInterface
-	client *client.Feature
+	entity         spineapi.EntityRemoteInterface
+	local          spineapi.FeatureLocalInterface
+	remote         spineapi.FeatureRemoteInterface
+	client         *client.Feature
+	nodeManagement responder
+	links          *featureLinks
 }
 
-func newBillAccess(localEntity spineapi.EntityLocalInterface, entity spineapi.EntityRemoteInterface) (*billAccess, error) {
-	access := &billAccess{entity: entity}
+func newBillAccess(uc *evcsUseCase, entity spineapi.EntityRemoteInterface) (*billAccess, error) {
+	localEntity := uc.LocalEntity
+	access := &billAccess{entity: entity, nodeManagement: localEntity.Device().NodeManagement(), links: uc.links}
 	feature, err := client.NewFeature(spinemodel.FeatureTypeTypeBill, localEntity, entity)
 	if err == nil {
 		access.client = feature
@@ -310,10 +316,11 @@ func (b *billAccess) bills() *spinemodel.BillListDataType {
 }
 
 func (b *billAccess) reading() EVCSReading {
+	link := b.links.of(b.remote)
 	reading := EVCSReading{
 		Entity:       entityAddress(b.entity),
-		Subscribed:   b.client.HasSubscription(),
-		Bound:        b.client.HasBinding(),
+		Subscribed:   link.subscribed,
+		Bound:        link.bound,
 		Descriptions: b.descriptions(),
 		Bills:        billsFromData(b.bills()),
 	}
@@ -323,15 +330,31 @@ func (b *billAccess) reading() EVCSReading {
 	return reading
 }
 
+// subscribe asks the station to notify the testbench of changes to its Bill feature.
+func (b *billAccess) subscribe() {
+	if counter, err := b.client.Subscribe(); err == nil {
+		b.links.recordWhenAccepted(b.nodeManagement, counter, b.remote, func(link *linkState) { link.subscribed = true })
+	}
+}
+
+// bind asks the station for the binding a write to its Bill feature needs.
+func (b *billAccess) bind() (*spinemodel.MsgCounterType, error) {
+	counter, err := b.client.Bind()
+	if err == nil {
+		b.links.recordWhenAccepted(b.nodeManagement, counter, b.remote, func(link *linkState) { link.bound = true })
+	}
+	return counter, err
+}
+
 // ensureBinding binds to the station's Bill feature unless bound already and waits for the
 // station's answer. Without an answer in time the write goes ahead: the station's result to
 // the write then tells.
 func (b *billAccess) ensureBinding() error {
 	var err error
-	if !b.client.HasBinding() {
+	if !b.links.of(b.remote).bound {
 		var counter *spinemodel.MsgCounterType
-		if counter, err = b.client.Bind(); err == nil && counter != nil {
-			if answer := awaitResult(b.client, *counter); answer.Status == ResultRejected {
+		if counter, err = b.bind(); err == nil && counter != nil {
+			if answer := awaitResult(b.nodeManagement, *counter); answer.Status == ResultRejected {
 				err = fmt.Errorf("the station answered the binding to its Bill feature with %s", answer)
 			}
 		}
@@ -339,15 +362,14 @@ func (b *billAccess) ensureBinding() error {
 	return err
 }
 
-// write sends the bill: partially when the station allows it, so its other bills stay as
-// they are, else as the full list with the bill replaced. Nothing is sent unless the station
-// declares billListData writable.
+// write sends the bill, partially or as the full list with the bill replaced, as
+// writesPartially picks. Nothing is sent unless the station declares billListData writable.
 func (b *billAccess) write(bill spinemodel.BillDataType) (SummaryWrite, error) {
 	written := SummaryWrite{Sent: billFromData(bill), DeviceResult: DeviceResult{Status: ResultNoAnswer}}
 	op, declared := b.remote.Operations()[spinemodel.FunctionTypeBillListData]
 	var err error = &FunctionNotWritableError{Feature: spinemodel.FeatureTypeTypeBill, Function: spinemodel.FunctionTypeBillListData}
 	if declared && (op.Write() || op.WritePartial()) {
-		written.PartialWrite = op.WritePartial()
+		written.PartialWrite = writesPartially(op.Write(), op.WritePartial(), holdsBill(b.bills(), bill.BillId))
 		cmd := spinemodel.CmdType{
 			Function:     util.Ptr(spinemodel.FunctionTypeBillListData),
 			BillListData: &spinemodel.BillListDataType{BillData: []spinemodel.BillDataType{bill}},
@@ -519,6 +541,62 @@ func replaceBill(bills *spinemodel.BillListDataType, bill spinemodel.BillDataTyp
 		out = append(out, bill)
 	}
 	return out
+}
+
+// writesPartially says whether a bill goes out as a partial write, which leaves the station's
+// other bills as they are. A partial write changes a bill the station holds; a station on
+// spine-go refuses one that would add a bill. So a bill the station does not hold yet goes
+// out as the full list whenever the station takes full writes.
+func writesPartially(full, partial, held bool) bool {
+	return partial && (held || !full)
+}
+
+// holdsBill says whether the station's bills include the bill with id.
+func holdsBill(bills *spinemodel.BillListDataType, id *spinemodel.BillIdType) bool {
+	held := false
+	if bills != nil && id != nil {
+		for _, bill := range bills.BillData {
+			held = held || (bill.BillId != nil && *bill.BillId == *id)
+		}
+	}
+	return held
+}
+
+// linkState is what a station accepted on one of its features: a subscription, a binding.
+type linkState struct{ subscribed, bound bool }
+
+// featureLinks records the subscriptions and bindings stations accepted, per station feature.
+// spine-go sends both requests from the local NodeManagement, so the station's result comes
+// back to NodeManagement, while spine-go waits for it at the client feature: it never records
+// an accepted subscription or binding of a client, and HasSubscription and HasBinding stay
+// false. The testbench records them itself from NodeManagement's results. A reconnect brings
+// new remote features, so nothing recorded outlives its connection.
+type featureLinks struct {
+	mux   sync.Mutex
+	state map[spineapi.FeatureRemoteInterface]linkState
+}
+
+func (l *featureLinks) of(remote spineapi.FeatureRemoteInterface) linkState {
+	l.mux.Lock()
+	defer l.mux.Unlock()
+	return l.state[remote]
+}
+
+// recordWhenAccepted applies accept to the remote feature's state once the station accepts
+// the request behind counter.
+func (l *featureLinks) recordWhenAccepted(nodeManagement responder, counter *spinemodel.MsgCounterType,
+	remote spineapi.FeatureRemoteInterface, accept func(*linkState)) {
+	if counter != nil {
+		_ = nodeManagement.AddResponseCallback(*counter, func(msg spineapi.ResponseMessage) {
+			if resultOf(msg).Status == ResultAccepted {
+				l.mux.Lock()
+				defer l.mux.Unlock()
+				link := l.state[remote]
+				accept(&link)
+				l.state[remote] = link
+			}
+		})
+	}
 }
 
 func billDescriptions(descriptions *spinemodel.BillDescriptionListDataType, constraints *spinemodel.BillConstraintsListDataType) []EVCSBillDescription {
